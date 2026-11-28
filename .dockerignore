@@ -1,0 +1,10 @@
+# Keep the build context small: Docker installs its own dependencies.
+node_modules
+build
+coverage
+server
+docs
+db
+.git
+.github
+*.md

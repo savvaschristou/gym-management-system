@@ -7,7 +7,8 @@
     "db:migrate": "sequelize-cli db:migrate",
     "db:seed": "sequelize-cli db:seed:all",
     "db:reset": "sequelize-cli db:migrate:undo:all && sequelize-cli db:migrate && sequelize-cli db:seed:all",
-    "db:check": "node scripts/check.js"
+    "db:check": "node scripts/check.js",
+    "db:setup": "sequelize-cli db:migrate && node scripts/seed-if-empty.js"
   },
   "dependencies": {
     "sequelize": "^6.37.8",
