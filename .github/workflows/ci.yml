@@ -71,3 +71,36 @@ jobs:
 
       - name: Check row counts, relationships and constraints
         run: npm run db:check
+
+  docker:
+    name: Docker images and smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Build the images and start the containers
+        run: docker compose up --build -d
+
+      - name: Web container is healthy and serves the app
+        run: |
+          for i in $(seq 1 30); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q web)")" = healthy ] && break
+            sleep 2
+          done
+          curl -fsS http://localhost:8080/healthz
+          curl -fsS http://localhost:8080/ | grep -q '<div id="root">'
+          curl -fsS http://localhost:8080/admin | grep -q '<div id="root">'
+
+      - name: Database container set up the database
+        run: |
+          test "$(docker compose wait db)" = 0
+          docker compose run --rm db npm run db:check
+
+      - name: Show container logs if anything failed
+        if: failure()
+        run: docker compose logs
+
+      - name: Stop the containers
+        if: always()
+        run: docker compose down -v
