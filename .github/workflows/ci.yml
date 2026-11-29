@@ -94,7 +94,7 @@ jobs:
 
       - name: Database container set up the database
         run: |
-          test "$(docker compose wait db)" = 0
+          test "$(docker wait "$(docker compose ps -aq db)")" = 0
           docker compose run --rm db npm run db:check
 
       - name: Show container logs if anything failed
