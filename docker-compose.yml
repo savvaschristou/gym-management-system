@@ -1,0 +1,33 @@
+# Runs the whole project with one command:  docker compose up --build
+#
+#   web  The React app, built and served by nginx at http://localhost:8080
+#   db   Prepares the SQLite database (migrations, then demo data) in the
+#        db-data volume, then exits. The app doesn't read it yet; it still
+#        keeps its data in the browser (see docs/adr.md, ADR-002).
+#
+# Settings come from a .env file next to this one; see .env.example.
+services:
+  web:
+    build: .
+    image: gym-management-web:${IMAGE_TAG:-latest}
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  db:
+    build: ./server
+    image: gym-management-db:${IMAGE_TAG:-latest}
+    environment:
+      DB_STORAGE: /data/gym.sqlite
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
+    volumes:
+      - db-data:/data
+    restart: "no"
+
+volumes:
+  db-data:
