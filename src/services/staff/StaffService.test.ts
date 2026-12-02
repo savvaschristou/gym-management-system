@@ -66,6 +66,20 @@ describe('StaffService', () => {
   });
 
   describe('checkIn', () => {
+    it('records one visit per day: checking in again the same day returns the first check-in', () => {
+      const { service, memberships, checkIns } = setup();
+      memberships.save(membership('ava', '2026-11-30'));
+      const first = service.checkIn(staff, 'ava', TODAY, new Date('2026-11-13T14:00:00Z'));
+      const again = service.checkIn(staff, 'ava', TODAY, new Date('2026-11-13T14:00:05Z'));
+      expect(first).toMatchObject({ ok: true, alreadyCheckedIn: false });
+      expect(again).toMatchObject({ ok: true, alreadyCheckedIn: true });
+      expect(checkIns.findAll()).toHaveLength(1);
+
+      const tomorrow = service.checkIn(staff, 'ava', '2026-11-14', new Date('2026-11-14T14:00:00Z'));
+      expect(tomorrow).toMatchObject({ ok: true, alreadyCheckedIn: false });
+      expect(checkIns.findAll()).toHaveLength(2);
+    });
+
     it('lets in a member with an active membership and records which staff member did it', () => {
       const { service, memberships, checkIns } = setup();
       memberships.save(membership('ava', '2026-11-30'));

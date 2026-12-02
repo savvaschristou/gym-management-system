@@ -45,6 +45,10 @@ describe('Integration: staff tools', () => {
     userEvent.click(screen.getByRole('button', { name: 'Check in Ava Thompson' }));
     expect(screen.getByRole('status').textContent).toBe('Ava Thompson checked in (Active)');
     expect(checkIns.findAll()).toEqual([expect.objectContaining({ memberId: 'ava', staffId: 's1' })]);
+
+    userEvent.click(screen.getByRole('button', { name: 'Check in Ava Thompson' }));
+    expect(screen.getByRole('status').textContent).toBe('Ava Thompson already checked in today (Active)');
+    expect(checkIns.findAll()).toHaveLength(1);
   });
 
   it('a member with no membership is turned away, then let in after staff assign a plan', () => {

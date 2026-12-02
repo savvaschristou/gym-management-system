@@ -3,7 +3,7 @@ import type { SessionUser } from '../../domain/auth/User';
 import { addDays, currentMembership, membershipStatus } from '../../domain/membership';
 import type { MembershipStatus } from '../../domain/membership';
 import type { CheckIn, Membership, MembershipPlan } from '../../domain/types';
-import { newId } from '../../domain/util';
+import { localDay, newId } from '../../domain/util';
 
 /**
  * The staff tools: find members, let them in (check-in), and give them a plan.
@@ -35,7 +35,9 @@ export interface MemberSummary {
   status: MembershipStatus | null;
 }
 
-export type CheckInResult = { ok: true; status: MembershipStatus; checkIn: CheckIn } | { ok: false; reason: string };
+export type CheckInResult =
+  | { ok: true; status: MembershipStatus; checkIn: CheckIn; alreadyCheckedIn: boolean }
+  | { ok: false; reason: string };
 
 /** Statuses that keep a member out, and the reason staff see for each. */
 const BLOCKED_REASON = new Map<MembershipStatus, (membership: Membership) => string>([
@@ -82,9 +84,14 @@ export class StaffService {
     const blocked = BLOCKED_REASON.get(status);
     if (blocked) return { ok: false, reason: blocked(membership) };
 
+    // One visit per member per day: a second click returns today's check-in instead of saving another.
+    const day = localDay(now);
+    const earlier = this.checkIns.findAll().find((c) => c.memberId === memberId && localDay(c.checkedInAt) === day);
+    if (earlier) return { ok: true, status, checkIn: earlier, alreadyCheckedIn: true };
+
     const checkIn: CheckIn = { id: newId(), memberId, staffId: actor.id, checkedInAt: now.toISOString() };
     this.checkIns.save(checkIn);
-    return { ok: true, status, checkIn };
+    return { ok: true, status, checkIn, alreadyCheckedIn: false };
   }
 
   /** Starts a new membership on the chosen plan, beginning today. Older memberships stay as history. */

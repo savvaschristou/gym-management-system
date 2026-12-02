@@ -27,7 +27,9 @@ export default function StaffTools({ service, staff, today }: StaffToolsProps): 
 
   function checkIn(memberId: string, name: string): void {
     const result = service.checkIn(staff, memberId, today);
-    setMessage(result.ok ? `${name} checked in (${STATUS_LABEL[result.status]})` : `${name} can't check in: ${result.reason}`);
+    if (!result.ok) setMessage(`${name} can't check in: ${result.reason}`);
+    else if (result.alreadyCheckedIn) setMessage(`${name} already checked in today (${STATUS_LABEL[result.status]})`);
+    else setMessage(`${name} checked in (${STATUS_LABEL[result.status]})`);
   }
 
   function assign(memberId: string, name: string): void {
