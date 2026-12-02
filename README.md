@@ -4,7 +4,7 @@ A web app for a small gym. Members see their membership status and log their lif
 
 Built with React and TypeScript by Savvas Christou, Elif Akcivi, Chinguun Maidar and Sawyer Hess for a software engineering course.
 
-**What works today:** sign up, log in and out, membership status, member search, check-in, plan assignment, lift logging and lift history (9 of the 13 planned use cases). Still to come: browsing plans, stats and personal records, an admin dashboard and profile editing.
+**Version 1.0.0.** Sign up, log in and out, membership status, member search, check-in, plan assignment, lift logging and lift history: 9 of the 13 use cases we planned. Still to come: browsing plans, stats and personal records, an admin dashboard and profile editing. See the [changelog](CHANGELOG.md) for release notes and known issues, and the [user guide](docs/user-guide.md) for how to use the app.
 
 ## Contents
 
@@ -39,7 +39,7 @@ Storage     browser localStorage        (server/ holds a SQLite database, not ye
 - **Roles:** routes are guarded by `ProtectedRoute`, and staff-only actions are checked again inside `StaffService`.
 - **Derived values are calculated, not stored.** Membership status (active, grace period, expired) and end dates come from the stored start date and plan.
 
-The reasons behind these choices are in [docs/adr.md](docs/adr.md).
+The full architecture, with diagrams, is in [docs/architecture.md](docs/architecture.md), and the reasons behind these choices are in [docs/adr.md](docs/adr.md).
 
 ## Prerequisites
 
@@ -112,45 +112,20 @@ npx tsc --noEmit            # TypeScript type check
 
 - **Unit tests** sit next to the code they test (`membership.test.ts`, `StaffService.test.ts`) and use in-memory fakes from `src/testUtils.ts`.
 - **Integration tests** in `src/integration/` render a real screen wired to the real services and repositories, then check both the screen and the stored data.
+- **System tests** in `e2e/system_tests.py` drive the built app in a real browser through 14 end-to-end scenarios. Instructions are at the top of the file; the latest results are in [docs/system-tests.md](docs/system-tests.md).
 
 CI runs all of this on every pull request, plus the database checks and a Docker build with a smoke test. See [.github/workflows/ci.yml](.github/workflows/ci.yml).
 
 ## API documentation
 
-The app has no HTTP API yet: the pages call the services directly. These service methods are the app's API, and a future REST API would expose the same operations.
+The app has no HTTP API yet: the pages call service classes directly, and those methods are the app's API. The full reference, with every method, type, error message and storage key, is in [docs/api.md](docs/api.md).
 
-### AuthSession (`src/services/auth/AuthSession.ts`)
-
-| Method | Returns | Notes |
+| Service | File | Main methods |
 | --- | --- | --- |
-| `signIn(email, password)` | `Promise<SessionUser \| null>` | `null` for a wrong email or password. Notifies subscribers on success. |
-| `signOut()` | `void` | Clears the session and notifies subscribers. |
-| `subscribe(listener)` | unsubscribe function | Called with the current user whenever it changes. |
-
-### SignUpService (`src/services/auth/SignUpService.ts`)
-
-| Method | Returns | Notes |
-| --- | --- | --- |
-| `signUp({ displayName, email, password, confirmPassword })` | `Promise<SignUpResult>` | Validates the form, rejects a duplicate email, and always creates a member (never staff). |
-
-### StaffService (`src/services/staff/StaffService.ts`)
-
-Every method takes the signed-in user as `actor` and throws `NotAuthorizedError` ("Only staff can do that") if they aren't staff. Dates are `YYYY-MM-DD`.
-
-| Method | Returns | Notes |
-| --- | --- | --- |
-| `searchMembers(actor, query, today)` | `MemberSummary[]` | Matches name or email; each member comes with their current plan and status. |
-| `activePlans(actor)` | `MembershipPlan[]` | Plans that can be assigned. |
-| `checkIn(actor, memberId, today)` | `{ ok: true, status, checkIn }` or `{ ok: false, reason }` | Refuses members with no membership, or one that's frozen, cancelled or expired. |
-| `assignPlan(actor, memberId, planId, today)` | `Membership` | Starts a new membership today; the end date comes from the plan's length. Throws for an unknown member or inactive plan. |
-
-### LiftService (`src/services/lifts/LiftService.ts`)
-
-| Method | Returns | Notes |
-| --- | --- | --- |
-| `listExercises()` | `Exercise[]` | Sorted by name. |
-| `logSet(user, { exerciseId, weightLbs, reps })` | `{ ok: true, set, exercise }` or `{ ok: false, errors }` | Weight 0 to 2000 lbs, reps a whole number from 1 to 100. Sets on the same day share one workout session and are numbered per exercise. |
-| `history(user, exerciseId)` | `HistoryRow[]` | That member's sets for one exercise, newest day first. |
+| AuthSession | `src/services/auth/AuthSession.ts` | `signIn`, `signOut`, `subscribe` |
+| SignUpService | `src/services/auth/SignUpService.ts` | `signUp` |
+| StaffService | `src/services/staff/StaffService.ts` | `searchMembers`, `activePlans`, `checkIn`, `assignPlan` (staff only) |
+| LiftService | `src/services/lifts/LiftService.ts` | `listExercises`, `logSet`, `history` |
 
 ## Database
 
@@ -174,13 +149,19 @@ Set `DB_STORAGE` to keep the database file somewhere other than `server/gym.sqli
 4. **Check locally** with `npm run lint` and `npm test -- --watchAll=false` before pushing.
 5. **Open a pull request** into main and fill in the template: summary, changes, how to test.
 6. **Get a review.** main is protected: a pull request needs one approval, passing CI and an up-to-date branch, and is merged with squash. Reviewers leave at least one specific comment, not just an approval.
+7. **Releases** are tags on main named `vMAJOR.MINOR.PATCH` (semantic versioning), with notes added to [CHANGELOG.md](CHANGELOG.md) in the same pull request that sets the new version in `package.json`.
 
 The full process is in [docs/git-workflow.md](docs/git-workflow.md).
 
 ## Project documents
 
+- [User guide](docs/user-guide.md)
+- [Architecture](docs/architecture.md)
+- [API reference](docs/api.md)
+- [System test results](docs/system-tests.md)
+- [Changelog and release notes](CHANGELOG.md)
+- [Deployment guide](docs/deployment.md)
 - [Architecture decision records](docs/adr.md)
 - [Git workflow](docs/git-workflow.md)
-- [Deployment guide](docs/deployment.md)
-- [Architecture and design](docs/Gym_Management_Architecture_and_Design.pdf)
+- [Original architecture and design, October 2026](docs/Gym_Management_Architecture_and_Design.pdf)
 - [Testing strategy](docs/Gym_Management_Testing_Strategy.pdf)
