@@ -55,8 +55,10 @@
       "!src/domain/types.ts",
       "!src/domain/auth/User.ts",
       "!src/data/UserRepository.ts",
-      "!src/services/auth/AuthProvider.ts"
-    ]
+      "!src/services/auth/AuthProvider.ts",
+      "!src/setupTimezone.js"
+    ],
+    "globalSetup": "<rootDir>/src/setupTimezone.js"
   },
   "devDependencies": {
     "eslint-plugin-security": "^1.7.1",
