@@ -1,6 +1,6 @@
 import type { SessionUser } from '../../domain/auth/User';
 import type { Exercise, LiftSet, WorkoutSession } from '../../domain/types';
-import { isoDay, newId } from '../../domain/util';
+import { localDay, newId } from '../../domain/util';
 
 /**
  * Lift logging: a member logs sets (exercise, weight, reps) and sees their
@@ -85,12 +85,12 @@ export class LiftService {
         return session ? [{ s, startedAt: session.startedAt }] : [];
       })
       .sort((a, b) => b.startedAt.localeCompare(a.startedAt) || a.s.setNumber - b.s.setNumber)
-      .map(({ s, startedAt }) => ({ date: isoDay(startedAt), setNumber: s.setNumber, weightLbs: s.weightLbs, reps: s.reps }));
+      .map(({ s, startedAt }) => ({ date: localDay(startedAt), setNumber: s.setNumber, weightLbs: s.weightLbs, reps: s.reps }));
   }
 
   private todaysSession(userId: string, now: Date): WorkoutSession {
-    const today = isoDay(now);
-    const existing = this.sessions.findAll().find((s) => s.userId === userId && isoDay(s.startedAt) === today);
+    const today = localDay(now);
+    const existing = this.sessions.findAll().find((s) => s.userId === userId && localDay(s.startedAt) === today);
     if (existing) return existing;
     const session: WorkoutSession = { id: newId(), userId, startedAt: now.toISOString() };
     this.sessions.save(session);

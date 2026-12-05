@@ -24,3 +24,7 @@ yarn-error.log*
 
 # local settings for docker compose
 .env
+
+# system test output
+e2e/results/
+__pycache__/

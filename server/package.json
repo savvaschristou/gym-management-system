@@ -1,6 +1,6 @@
 {
   "name": "gym-management-server",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Database layer for the Gym Management System: Sequelize models, migrations and seed data (SQLite).",
   "scripts": {
