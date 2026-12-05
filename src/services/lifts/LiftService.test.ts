@@ -104,4 +104,23 @@ describe('validateSetInput', () => {
   it('rejects fractional reps and non-numbers', () => {
     expect(validateSetInput({ exerciseId: 'squat', weightLbs: NaN, reps: 2.5 })).toHaveLength(2);
   });
+
+  describe('in Kentucky (America/New_York)', () => {
+    const originalTz = process.env.TZ;
+    beforeEach(() => {
+      process.env.TZ = 'America/New_York';
+    });
+    afterEach(() => {
+      if (originalTz === undefined) delete process.env.TZ;
+      else process.env.TZ = originalTz;
+    });
+
+    it('dates an evening workout by the local day, even after midnight UTC', () => {
+      const { service, sessions } = setup();
+      service.logSet(ava, { exerciseId: 'bench', weightLbs: 135, reps: 8 }, new Date('2026-12-01T14:00:00Z')); // 9 am
+      service.logSet(ava, { exerciseId: 'bench', weightLbs: 145, reps: 6 }, new Date('2026-12-02T01:00:00Z')); // 8 pm
+      expect(sessions.findAll()).toHaveLength(1);
+      expect(service.history(ava, 'bench').map((row) => row.date)).toEqual(['2026-12-01', '2026-12-01']);
+    });
+  });
 });
