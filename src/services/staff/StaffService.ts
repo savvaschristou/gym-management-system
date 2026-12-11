@@ -1,12 +1,13 @@
 import type { UserRepository } from '../../data/UserRepository';
 import type { SessionUser } from '../../domain/auth/User';
-import { addDays, currentMembership, membershipStatus } from '../../domain/membership';
+import { addDays, currentMembership, daysBetween, membershipStatus } from '../../domain/membership';
 import type { MembershipStatus } from '../../domain/membership';
 import type { CheckIn, Membership, MembershipPlan } from '../../domain/types';
 import { localDay, newId } from '../../domain/util';
 
 /**
- * The staff tools: find members, let them in (check-in), and give them a plan.
+ * The staff tools: find members, let them in (check-in), give them a plan,
+ * and see the gym at a glance (dashboard).
  *
  * Every method first checks that the person calling it is staff (ADR-004):
  * the /admin route already hides the page from members, but the rule also
@@ -38,6 +39,31 @@ export interface MemberSummary {
 export type CheckInResult =
   | { ok: true; status: MembershipStatus; checkIn: CheckIn; alreadyCheckedIn: boolean }
   | { ok: false; reason: string };
+
+/** How many days ahead the dashboard looks for memberships about to end. */
+export const EXPIRING_WITHIN_DAYS = 7;
+
+export interface ExpiringMembership {
+  member: SessionUser;
+  plan: MembershipPlan;
+  endDate: string;
+  daysLeft: number;
+}
+
+export interface Dashboard {
+  members: number;
+  /** Members whose status today lets them in (active or grace). */
+  canTrain: number;
+  checkInsToday: number;
+  /** Member counts for each status, plus 'none' for no membership; every key always present. */
+  statusCounts: { status: MembershipStatus | 'none'; count: number }[];
+  /** Members on each plan among those who can train, most popular first. */
+  planMix: { plan: MembershipPlan; members: number }[];
+  /** Active memberships ending within EXPIRING_WITHIN_DAYS, soonest first. */
+  expiringSoon: ExpiringMembership[];
+}
+
+const STATUS_ORDER: (MembershipStatus | 'none')[] = ['active', 'grace', 'expired', 'frozen', 'cancelled', 'none'];
 
 /** Statuses that keep a member out, and the reason staff see for each. */
 const BLOCKED_REASON = new Map<MembershipStatus, (membership: Membership) => string>([
@@ -113,6 +139,23 @@ export class StaffService {
     return membership;
   }
 
+  /** Today's numbers for the staff home page. */
+  dashboard(actor: SessionUser, today: string): Dashboard {
+    const summaries = this.searchMembers(actor, '', today);
+    const training = summaries.filter((s) => s.status === 'active' || s.status === 'grace');
+    return {
+      members: summaries.length,
+      canTrain: training.length,
+      checkInsToday: this.checkIns.findAll().filter((c) => localDay(c.checkedInAt) === today).length,
+      statusCounts: STATUS_ORDER.map((status) => ({
+        status,
+        count: summaries.filter((s) => (s.status ?? 'none') === status).length,
+      })),
+      planMix: planMix(training),
+      expiringSoon: expiringSoon(summaries, today),
+    };
+  }
+
   private findMember(memberId: string): SessionUser {
     const user = this.users.findAll().find((u) => u.id === memberId && u.role === 'member');
     if (!user) throw new Error('No member with that id');
@@ -130,4 +173,24 @@ export class StaffService {
 
 function requireStaff(actor: SessionUser): void {
   if (actor.role !== 'staff') throw new NotAuthorizedError();
+}
+
+function planMix(training: MemberSummary[]): Dashboard['planMix'] {
+  const counts = new Map<string, { plan: MembershipPlan; members: number }>();
+  training.forEach(({ plan }) => {
+    if (!plan) return;
+    const entry = counts.get(plan.id) ?? { plan, members: 0 };
+    counts.set(plan.id, { plan, members: entry.members + 1 });
+  });
+  return Array.from(counts.values()).sort((a, b) => b.members - a.members || a.plan.durationDays - b.plan.durationDays);
+}
+
+function expiringSoon(summaries: MemberSummary[], today: string): ExpiringMembership[] {
+  return summaries
+    .flatMap(({ member, membership, plan, status }) => {
+      if (status !== 'active' || !membership || !plan) return [];
+      const daysLeft = daysBetween(today, membership.endDate);
+      return daysLeft <= EXPIRING_WITHIN_DAYS ? [{ member, plan, endDate: membership.endDate, daysLeft }] : [];
+    })
+    .sort((a, b) => a.daysLeft - b.daysLeft);
 }

@@ -1,10 +1,11 @@
 import type { SessionUser } from '../../domain/auth/User';
 import type { Exercise, LiftSet, WorkoutSession } from '../../domain/types';
+import { estimatedOneRepMax, isBetterSet } from '../../domain/lifts';
 import { localDay, newId } from '../../domain/util';
 
 /**
- * Lift logging: a member logs sets (exercise, weight, reps) and sees their
- * history for each exercise.
+ * Lift logging: a member logs sets (exercise, weight, reps), sees their
+ * history for each exercise, and sees their personal records and totals.
  *
  * Sets are grouped into one workout session per member per day: the first
  * set of the day starts a session, later sets join it. Set numbers count up
@@ -24,14 +25,49 @@ export interface SetInput {
   reps: number;
 }
 
-export type LogResult = { ok: true; set: LiftSet; exercise: Exercise } | { ok: false; errors: string[] };
+export type LogResult =
+  | { ok: true; set: LiftSet; exercise: Exercise; personalRecord: boolean }
+  | { ok: false; errors: string[] };
 
 export interface HistoryRow {
-  /** The session's day as 'YYYY-MM-DD' (UTC). */
+  /** The session's day as 'YYYY-MM-DD' in the browser's time zone. */
   date: string;
   setNumber: number;
   weightLbs: number;
   reps: number;
+}
+
+/** A member's best set for one exercise. */
+export interface PersonalRecord {
+  exercise: Exercise;
+  weightLbs: number;
+  reps: number;
+  estimatedOneRepMax: number;
+  /** The day of the best set. */
+  date: string;
+}
+
+/** One workout day's best set of an exercise, for the progress chart. */
+export interface ProgressPoint {
+  /** The day as 'YYYY-MM-DD' in the browser's time zone. */
+  date: string;
+  weightLbs: number;
+  reps: number;
+  estimatedOneRepMax: number;
+}
+
+export interface TrainingStats {
+  /** Days with at least one logged set. */
+  workouts: number;
+  sets: number;
+  /** Sum of weight x reps over every set. */
+  totalVolumeLbs: number;
+}
+
+/** A logged set together with the start of the session it belongs to. */
+interface DatedSet {
+  set: LiftSet;
+  startedAt: string;
 }
 
 export const MAX_WEIGHT_LBS = 2000;
@@ -55,6 +91,7 @@ export class LiftService {
     const errors = [...(exercise ? [] : ['Choose an exercise']), ...validateSetInput(input)];
     if (!exercise || errors.length > 0) return { ok: false, errors };
 
+    const best = this.bestSet(user.id, exercise.id);
     const session = this.todaysSession(user.id, now);
     const earlier = this.sets.findAll().filter((s) => s.sessionId === session.id && s.exerciseId === exercise.id);
     const set: LiftSet = {
@@ -66,26 +103,78 @@ export class LiftService {
       reps: input.reps,
     };
     this.sets.save(set);
-    return { ok: true, set, exercise };
+    // A record means beating an earlier best; the very first set has nothing to beat.
+    return { ok: true, set, exercise, personalRecord: best !== null && isBetterSet(set, best.set) };
   }
 
   /** A member's sets for one exercise, newest day first, then by set number. */
   history(user: SessionUser, exerciseId: string): HistoryRow[] {
-    const theirSessions = new Map(
+    return this.setsOf(user.id)
+      .filter(({ set }) => set.exerciseId === exerciseId)
+      .sort((a, b) => b.startedAt.localeCompare(a.startedAt) || a.set.setNumber - b.set.setNumber)
+      .map(({ set, startedAt }) => ({ date: localDay(startedAt), setNumber: set.setNumber, weightLbs: set.weightLbs, reps: set.reps }));
+  }
+
+  /** The member's best set for each exercise they have logged, sorted by exercise name. */
+  personalRecords(user: SessionUser): PersonalRecord[] {
+    return this.listExercises().flatMap((exercise) => {
+      const best = this.bestSet(user.id, exercise.id);
+      if (!best) return [];
+      const { weightLbs, reps } = best.set;
+      return [{ exercise, weightLbs, reps, estimatedOneRepMax: estimatedOneRepMax(weightLbs, reps), date: localDay(best.startedAt) }];
+    });
+  }
+
+  /**
+   * The member's best set of one exercise on each day they trained it, oldest
+   * day first, with its estimated one-rep max. The progress chart plots these.
+   */
+  progress(user: SessionUser, exerciseId: string): ProgressPoint[] {
+    const bestByDay = new Map<string, LiftSet>();
+    this.setsOf(user.id)
+      .filter(({ set }) => set.exerciseId === exerciseId)
+      .forEach(({ set, startedAt }) => {
+        const day = localDay(startedAt);
+        const best = bestByDay.get(day);
+        if (!best || isBetterSet(set, best)) bestByDay.set(day, set);
+      });
+    return Array.from(bestByDay, ([date, { weightLbs, reps }]) => ({
+      date,
+      weightLbs,
+      reps,
+      estimatedOneRepMax: estimatedOneRepMax(weightLbs, reps),
+    })).sort((a, b) => a.date.localeCompare(b.date));
+  }
+
+  /** Totals across everything the member has logged. */
+  stats(user: SessionUser): TrainingStats {
+    const mine = this.setsOf(user.id);
+    return {
+      workouts: new Set(mine.map(({ startedAt }) => localDay(startedAt))).size,
+      sets: mine.length,
+      totalVolumeLbs: mine.reduce((sum, { set }) => sum + set.weightLbs * set.reps, 0),
+    };
+  }
+
+  /** Every set the member logged, with its session's start; other members' sets never appear. */
+  private setsOf(userId: string): DatedSet[] {
+    const started = new Map(
       this.sessions
         .findAll()
-        .filter((s) => s.userId === user.id)
-        .map((s) => [s.id, s])
+        .filter((s) => s.userId === userId)
+        .map((s) => [s.id, s.startedAt])
     );
-    return this.sets
-      .findAll()
-      .flatMap((s) => {
-        // Look the session up once; sets from other members' sessions get no match and drop out.
-        const session = s.exerciseId === exerciseId ? theirSessions.get(s.sessionId) : undefined;
-        return session ? [{ s, startedAt: session.startedAt }] : [];
-      })
-      .sort((a, b) => b.startedAt.localeCompare(a.startedAt) || a.s.setNumber - b.s.setNumber)
-      .map(({ s, startedAt }) => ({ date: localDay(startedAt), setNumber: s.setNumber, weightLbs: s.weightLbs, reps: s.reps }));
+    return this.sets.findAll().flatMap((set) => {
+      const startedAt = started.get(set.sessionId);
+      return startedAt ? [{ set, startedAt }] : [];
+    });
+  }
+
+  /** The member's best set of one exercise so far (earliest wins a tie), or null. */
+  private bestSet(userId: string, exerciseId: string): DatedSet | null {
+    return this.setsOf(userId)
+      .filter(({ set }) => set.exerciseId === exerciseId)
+      .reduce<DatedSet | null>((best, current) => (!best || isBetterSet(current.set, best.set) ? current : best), null);
   }
 
   private todaysSession(userId: string, now: Date): WorkoutSession {

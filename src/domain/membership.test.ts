@@ -1,4 +1,4 @@
-import { addDays, currentMembership, membershipStatus } from './membership';
+import { addDays, currentMembership, daysBetween, membershipStatus } from './membership';
 import type { Membership, MembershipPlan } from './types';
 
 // A monthly plan with 5 grace days, and a membership that ends Oct 31.
@@ -50,6 +50,14 @@ describe('membershipStatus', () => {
   // Error case
   it('throws a clear error for a date that is not YYYY-MM-DD', () => {
     expect(() => membershipStatus(membership, plan, 'next tuesday')).toThrow('Invalid date: next tuesday');
+  });
+});
+
+describe('daysBetween', () => {
+  it('counts whole days forward and backward, across month and year ends', () => {
+    expect(daysBetween('2026-12-08', '2026-12-15')).toBe(7);
+    expect(daysBetween('2026-12-30', '2027-01-02')).toBe(3);
+    expect(daysBetween('2026-12-08', '2026-12-01')).toBe(-7);
   });
 });
 

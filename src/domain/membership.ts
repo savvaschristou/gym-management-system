@@ -23,6 +23,11 @@ export function addDays(isoDate: string, days: number): string {
   return isoDay(new Date((toDayNumber(isoDate) + days) * MS_PER_DAY));
 }
 
+/** Whole days from one 'YYYY-MM-DD' date to another (negative if `to` is earlier). */
+export function daysBetween(from: string, to: string): number {
+  return toDayNumber(to) - toDayNumber(from);
+}
+
 /**
  * A member's current membership: the one that started most recently, or
  * null if they've never had one. Older memberships are kept as history.

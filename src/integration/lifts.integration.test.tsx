@@ -50,7 +50,7 @@ describe('Integration: lift logging', () => {
     renderLiftLog();
     logSet('bench', '135', '8');
     logSet('bench', '145', '6');
-    expect(screen.getByRole('status').textContent).toBe('Logged set 2: Bench Press, 145 lbs x 6');
+    expect(screen.getByRole('status').textContent).toBe('Logged set 2: Bench Press, 145 lbs x 6. New personal record!');
     expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(3); // header + 2 sets
 
     userEvent.selectOptions(screen.getByLabelText('Exercise'), 'squat');

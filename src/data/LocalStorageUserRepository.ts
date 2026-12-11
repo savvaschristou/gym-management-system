@@ -7,6 +7,10 @@ export class LocalStorageUserRepository implements UserRepository {
     private readonly key: string = 'users'
   ) {}
 
+  findById(id: string): User | undefined {
+    return this.all().find((u) => u.id === id);
+  }
+
   findByEmail(email: string): User | undefined {
     const wanted = email.toLowerCase();
     return this.all().find((u) => u.email.toLowerCase() === wanted);

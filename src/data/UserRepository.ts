@@ -9,6 +9,7 @@ import type { User } from '../domain/auth/User';
  * without changing the provider.
  */
 export interface UserRepository {
+  findById(id: string): User | undefined;
   findByEmail(email: string): User | undefined;
   findAll(): User[];
   save(user: User): void;

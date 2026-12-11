@@ -34,20 +34,20 @@ export default function SignUpPage({ signUpService }: SignUpPageProps): JSX.Elem
   return (
     <form onSubmit={(e) => void handleSubmit(e)} noValidate>
       <h1>Create an account</h1>
-      <div>
-        <label htmlFor="name">Name</label>{' '}
+      <div className="field">
+        <label htmlFor="name">Name</label>
         <input id="name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
       </div>
-      <div>
-        <label htmlFor="signup-email">Email</label>{' '}
+      <div className="field">
+        <label htmlFor="signup-email">Email</label>
         <input id="signup-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
       </div>
-      <div>
-        <label htmlFor="signup-password">Password</label>{' '}
+      <div className="field">
+        <label htmlFor="signup-password">Password</label>
         <input id="signup-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
       </div>
-      <div>
-        <label htmlFor="confirm-password">Confirm password</label>{' '}
+      <div className="field">
+        <label htmlFor="confirm-password">Confirm password</label>
         <input
           id="confirm-password"
           type="password"

@@ -40,21 +40,21 @@ export default function Login({ session, validator }: LoginProps): JSX.Element {
 
   return (
     <form onSubmit={(e) => void handleSubmit(e)} noValidate>
-      <h1>Gym Login</h1>
-      <div>
-        <label htmlFor="email">Email</label>{' '}
+      <h1>Log in</h1>
+      <div className="field">
+        <label htmlFor="email">Email</label>
         <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
       </div>
-      <div>
-        <label htmlFor="password">Password</label>{' '}
+      <div className="field">
+        <label htmlFor="password">Password</label>
         <input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
       </div>
       <button type="submit">Log in</button>
       {errors.map((err) => (
         <p key={err} role="alert">{err}</p>
       ))}
-      <div>
-        <p>Demo accounts:</p>
+      <div className="demo">
+        Demo accounts:
         <ul>
           {DEMO_ACCOUNTS.map((a) => (
             <li key={a.email}>{a.email} / {a.password} ({a.role})</li>

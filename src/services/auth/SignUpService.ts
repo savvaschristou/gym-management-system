@@ -1,6 +1,7 @@
 import type { UserRepository } from '../../data/UserRepository';
 import type { SessionUser } from '../../domain/auth/User';
 import { newId } from '../../domain/util';
+import { DUPLICATE_EMAIL, emailError, isMessage, nameError, normalizeEmail } from '../../domain/validation';
 import type { AuthSession } from './AuthSession';
 import type { PasswordHasher } from './PasswordHasher';
 
@@ -31,7 +32,7 @@ export class SignUpService {
   ) {}
 
   async signUp(input: SignUpInput): Promise<SignUpResult> {
-    const email = input.email.trim().toLowerCase();
+    const email = normalizeEmail(input.email);
     const errors = this.validate(input, email);
     if (errors.length > 0) return { ok: false, errors };
 
@@ -50,16 +51,15 @@ export class SignUpService {
   }
 
   private validate(input: SignUpInput, email: string): string[] {
-    const errors: string[] = [];
-    if (!input.displayName.trim()) errors.push('Enter your name');
-    if (!/^\S+@\S+\.\S+$/.test(email)) errors.push('Enter a valid email');
-    if (input.password.length < MIN_PASSWORD_LENGTH) {
-      errors.push(`Password must be at least ${MIN_PASSWORD_LENGTH} characters`);
-    }
-    if (input.password !== input.confirmPassword) errors.push('Passwords do not match');
-    if (errors.length === 0 && this.users.findByEmail(email)) {
-      errors.push('An account with that email already exists');
-    }
+    const errors = [nameError(input.displayName), emailError(email), ...passwordErrors(input)].filter(isMessage);
+    if (errors.length === 0 && this.users.findByEmail(email)) errors.push(DUPLICATE_EMAIL);
     return errors;
   }
+}
+
+function passwordErrors({ password, confirmPassword }: SignUpInput): (string | null)[] {
+  return [
+    password.length < MIN_PASSWORD_LENGTH ? `Password must be at least ${MIN_PASSWORD_LENGTH} characters` : null,
+    password !== confirmPassword ? 'Passwords do not match' : null,
+  ];
 }
