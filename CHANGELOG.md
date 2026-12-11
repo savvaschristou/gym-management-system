@@ -2,6 +2,58 @@
 
 This project follows [semantic versioning](https://semver.org): MAJOR.MINOR.PATCH.
 
+## v1.1.0 (December 2026)
+
+The final release for the course: the last four planned use cases, a progress chart, a cleaner interface with dark mode, and stricter quality checks. All 13 use cases from our architecture document are now built.
+
+### Features
+
+**Members**
+- **Membership plans:** see every plan the gym sells, with its length and grace period, and which one is yours.
+- **Personal records and stats:** your best set for each exercise with an estimated one-rep max (Epley formula), plus workouts, sets and total weight lifted. Logging a set that beats your best says "New personal record!".
+- **Edit your profile:** change your name and email; the header updates at once and you log in with the new email.
+- **Progress chart:** for the chosen exercise, the heaviest set of each workout day over time, with tooltips and the latest weight labelled.
+
+**Staff**
+- **Dashboard:** members, how many can train today, check-ins today, members by status and by plan, and memberships ending within 7 days, updating as staff check people in and assign plans.
+
+**Everyone**
+- A clean, responsive layout: header bar, card sections, readable tables, and pages that fit a phone screen.
+- **Dark mode:** follows the device's setting until you choose, and remembers your choice.
+- A small demo gym on a fresh install (six members across every membership status, and a few weeks of lifts for the demo member), so every page has something to show.
+
+### Fixed in this release
+
+- On a phone, the staff page was wider than the screen. The email column now hides on narrow screens, and wide tables scroll inside their card. Found by a new system test (E2E-19).
+
+### Code quality
+
+- `App.js` no longer reads storage itself: the member page goes through the new `MembershipService`, and demo data moved to `src/data/demoData.ts`.
+- Sign-up and profile editing share one set of field rules (`src/domain/validation.ts`).
+- Larger components split into focused parts (`LiftHistory`, `LiftStats`, `MemberRow`, `MemberHome`, `StaffHome`).
+- The database seed and check scripts were split into small functions, producing exactly the same data.
+- Static analysis (complexity, security and SonarJS rules) went from 14 findings to 0, and CI now fails any pull request that adds one.
+
+### Quality
+
+- 162 automated tests (141 unit, 17 integration, 4 full-app), all passing; 99.5% statement and 93.4% branch coverage. `App.js` went from 0% to 100%.
+- 21 of 21 end-to-end system test scenarios passing ([docs/system-tests.md](docs/system-tests.md)).
+
+### Known issues
+
+- **Data stays in one browser.** Everything is saved in the browser's localStorage, so it doesn't move between computers. Use one browser on the front-desk computer.
+- **Client-side only security.** Rules run in the browser, so a user with developer tools can edit their own data. Passwords are stored as unsalted SHA-256 hashes.
+- **Demo data in every fresh install.** The demo logins (with published passwords) and the demo gym are added to any browser that opens the app for the first time. A real gym would need them switched off.
+- **No password reset,** and no way in the app to freeze or cancel a membership (those states only come from data).
+- **The database in `server/` isn't connected to the app yet.** The Docker db container prepares it, but the web app doesn't read it.
+
+### Future enhancements
+
+- A server API on the existing database, with server-side login and salted, slow password hashing, so data is shared across computers.
+- Freezing, cancelling and renewing memberships from the staff page; password reset.
+- A setting to turn off demo data; hosted deployment.
+- Check-in by QR code; automated dependency updates.
+
 ## v1.0.0 (December 2026)
 
 The first release of the Gym Management System: membership management for front-desk staff and lift tracking for members, in one web app.
