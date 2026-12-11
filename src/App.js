@@ -19,6 +19,8 @@ import MemberHome from './ui/MemberHome';
 import ProtectedRoute from './ui/ProtectedRoute';
 import SignUpPage from './ui/SignUpPage';
 import StaffHome from './ui/StaffHome';
+import { applyTheme, deviceWantsDark, initialTheme } from './ui/theme';
+import ThemeToggle from './ui/ThemeToggle';
 
 // Created once at startup. This is the only place that picks the real
 // classes; everything else receives them (dependency injection).
@@ -37,6 +39,9 @@ const memberServices = {
   lifts: new LiftService(exercises, new LocalStorageRepository('gym.workoutSessions'), new LocalStorageRepository('gym.liftSets')),
   profile: new ProfileService(users, session),
 };
+
+// Light or dark mode: the saved choice, otherwise the device's setting.
+applyTheme(initialTheme(window.localStorage, deviceWantsDark()));
 
 const DEMO_MEMBERSHIP_DAYS = 30; // matches the Monthly plan below
 
@@ -97,6 +102,7 @@ function Home({ title, user, children }) {
         <span className="who">
           Signed in as {user.displayName} ({user.role})
         </span>
+        <ThemeToggle store={window.localStorage} />
         <button className="secondary" onClick={() => session.signOut()}>
           Sign out
         </button>
@@ -128,6 +134,7 @@ function App() {
               <p>
                 <Link to="/signup">New here? Create an account</Link>
               </p>
+              <ThemeToggle store={window.localStorage} />
             </div>
           )}
         />
@@ -136,6 +143,7 @@ function App() {
           element={homeIfSignedIn(
             <div className="auth card">
               <SignUpPage signUpService={signUpService} />
+              <ThemeToggle store={window.localStorage} />
             </div>
           )}
         />

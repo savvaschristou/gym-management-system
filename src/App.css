@@ -13,6 +13,23 @@
   --bad: #a3192c;
   --bad-bg: #fbe9ec;
   --radius: 8px;
+  color-scheme: light;
+}
+
+/* Dark mode: same roles, darker surfaces and lighter ink (see src/ui/theme.ts) */
+:root[data-theme='dark'] {
+  --ink: #e7eaee;
+  --muted: #9ba5b0;
+  --line: #2e353d;
+  --surface: #171b20;
+  --page: #0f1215;
+  --accent: #6aa3ff;
+  --accent-ink: #0b1424;
+  --good: #86d9a0;
+  --good-bg: #13291b;
+  --bad: #ff9aa4;
+  --bad-bg: #3a1820;
+  color-scheme: dark;
 }
 
 body {
@@ -226,6 +243,14 @@ th {
 .chart .value {
   fill: var(--ink);
   font-weight: 600;
+}
+
+.auth .theme-toggle {
+  margin-top: 4px;
+}
+.theme-toggle[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 /* Headline numbers */
