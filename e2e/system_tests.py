@@ -66,11 +66,30 @@ class Run:
     def storage(self, key):
         return json.loads(self.page.evaluate(f"localStorage.getItem('{key}')") or "[]")
 
+    def new_member(self, name="Ava Thompson", email="ava@example.com"):
+        """Signs up a member with no lifts or membership, and lands on their home page."""
+        self.signup(name, email, "password1")
+        self.page.wait_for_url("**/dashboard")
+
+    def stat(self, label):
+        return self.page.get_by_role("group", name=label, exact=True).locator("dd").inner_text()
+
+    def history_rows(self):
+        return self.page.get_by_role("table", name=re.compile("^History")).locator("tbody tr")
+
+    def card(self):
+        return self.page.locator("section.membership")
+
+
+# A fresh install has the 2 demo logins and a demo gym of 6 more members.
+DEMO_USERS = 8
+DEMO_MEMBERS = 7
+
 
 def ready(page):
-    # The app saves the demo accounts on first load (password hashing is async).
+    # The app saves its demo data on first load (password hashing is async).
     page.goto(BASE + "/login")
-    page.wait_for_function("(JSON.parse(localStorage.getItem('users')||'[]')).length >= 2")
+    page.wait_for_function(f"(JSON.parse(localStorage.getItem('users')||'[]')).length >= {DEMO_USERS}")
 
 
 # ------------------------------------------------------------------ scenarios
@@ -101,8 +120,8 @@ def _(r):
     r.signup("Copy Cat", "member@demo.gym", "password1")
     expect(r.page.get_by_text("An account with that email already exists")).to_be_visible()
     assert "/signup" in r.page.url
-    assert len(r.storage("users")) == 2, "an account was created"
-    r.notes.append("All 5 messages shown; still on /signup; user count unchanged at 2 (the demo accounts).")
+    assert len(r.storage("users")) == DEMO_USERS, "an account was created"
+    r.notes.append(f"All 5 messages shown; still on /signup; user count unchanged at {DEMO_USERS} (the demo data).")
 
 
 @scenario("E2E-03", "Member logs in, sees an active membership, and logs out", "Log in / log out",
@@ -111,8 +130,8 @@ def _(r):
     r.step("Log in as member@demo.gym / demo123")
     r.login("member@demo.gym", "demo123")
     r.page.wait_for_url("**/dashboard")
-    expect(r.page.get_by_text("Monthly")).to_be_visible()
-    expect(r.page.get_by_text(re.compile("Active"))).to_be_visible()
+    expect(r.card()).to_contain_text("Monthly")
+    expect(r.card()).to_contain_text("Status: Active")
     r.step("Click Sign out, then open /dashboard directly")
     r.signout()
     r.page.goto(BASE + "/dashboard")
@@ -158,13 +177,13 @@ def _(r):
     r.signup("Ava Thompson", "ava@example.com", "password1"); r.page.wait_for_url("**/dashboard"); r.signout()
     r.signup("Liam Carter", "liam@example.com", "password1"); r.page.wait_for_url("**/dashboard"); r.signout()
     r.login("staff@demo.gym", "demo123"); r.page.wait_for_url("**/admin")
-    rows = r.page.locator("tbody tr")
-    expect(rows).to_have_count(3)
+    rows = r.page.get_by_role("table", name="Member list").locator("tbody tr")
+    expect(rows).to_have_count(DEMO_MEMBERS + 2)
     r.step("Search 'liam', then 'example.com', then 'zzz'")
     r.fill("Search members", "liam"); expect(rows).to_have_count(1); expect(rows).to_contain_text("Liam Carter")
     r.fill("Search members", "example.com"); expect(rows).to_have_count(2)
     r.fill("Search members", "zzz"); expect(r.page.get_by_text("No members found")).to_be_visible()
-    r.notes.append("3 members listed (demo member, Ava, Liam); 'liam' gave 1 row, 'example.com' 2 rows, 'zzz' no rows.")
+    r.notes.append(f"{DEMO_MEMBERS + 2} members listed (the demo gym, Ava, Liam); 'liam' gave 1 row, 'example.com' 2 rows, 'zzz' no rows.")
 
 
 @scenario("E2E-07", "Check-in refused, plan assigned, check-in succeeds", "Check-in and plan assignment",
@@ -191,7 +210,8 @@ def _(r):
     r.signout()
     r.step("Log in as Ava and view the membership card")
     r.login("ava@example.com", "password1"); r.page.wait_for_url("**/dashboard")
-    expect(r.page.get_by_text("Semester")).to_be_visible()
+    expect(r.card()).to_contain_text("Semester")
+    expect(r.card()).to_contain_text("Status: Active")
     r.page.screenshot(path=str(OUT / "E2E-07.png"))
     r.notes.append(f"Refused with 'No membership on file'; plan ends {end} (120 days); 1 check-in stored; member sees Semester.")
 
@@ -199,29 +219,31 @@ def _(r):
 @scenario("E2E-08", "Member logs lifts and sees history per exercise", "Log a lift set / lift history",
           "Sets are numbered per exercise; history shows only the chosen exercise, newest first.")
 def _(r):
-    r.login("member@demo.gym", "demo123"); r.page.wait_for_url("**/dashboard")
+    r.step("Sign up a new member, Ava Thompson")
+    r.new_member()
     r.step("Log Bench Press 135x8, Back Squat 185x5, Bench Press 145x6")
     r.log_set("Bench Press", 135, 8)
     expect(r.page.get_by_role("status")).to_have_text("Logged set 1: Bench Press, 135 lbs x 8")
     r.log_set("Back Squat", 185, 5)
     expect(r.page.get_by_role("status")).to_have_text("Logged set 1: Back Squat, 185 lbs x 5")
     r.log_set("Bench Press", 145, 6)
-    expect(r.page.get_by_role("status")).to_have_text("Logged set 2: Bench Press, 145 lbs x 6")
+    expect(r.page.get_by_role("status")).to_have_text("Logged set 2: Bench Press, 145 lbs x 6. New personal record!")
     r.step("View Bench Press history, then Back Squat, then Deadlift")
-    expect(r.page.locator("tbody tr")).to_have_count(2)
-    r.page.screenshot(path=str(OUT / "E2E-08.png"))
+    expect(r.history_rows()).to_have_count(2)
+    r.page.screenshot(path=str(OUT / "E2E-08.png"), full_page=True)
     r.page.get_by_label("Exercise").select_option(label="Back Squat")
-    expect(r.page.locator("tbody tr")).to_have_count(1)
+    expect(r.history_rows()).to_have_count(1)
     r.page.get_by_label("Exercise").select_option(label="Deadlift")
     expect(r.page.get_by_text("No sets logged yet")).to_be_visible()
-    assert len(r.storage("gym.workoutSessions")) == 1
+    mine = [s for s in r.storage("gym.workoutSessions") if not s["id"].startswith("demo-")]
+    assert len(mine) == 1, f"{len(mine)} sessions"
     r.notes.append("Set numbers 1, 1, 2; Bench history 2 rows, Squat 1, Deadlift none; all sets in 1 workout session.")
 
 
 @scenario("E2E-09", "Lift input limits are enforced at the edges", "Log a lift set (validation)",
           "0 lbs x 1 rep and 2000 lbs x 100 reps accepted; -1 lbs, 2001 lbs, 0 reps, 101 reps and 2.5 reps rejected with messages; nothing saved for rejected input.")
 def _(r):
-    r.login("member@demo.gym", "demo123"); r.page.wait_for_url("**/dashboard")
+    r.new_member()
     ok, bad = [(0, 1), (2000, 100)], [(-1, 5), (2001, 5), (100, 0), (100, 101), (100, 2.5)]
     r.step("Log 0x1 and 2000x100")
     for w, n in ok:
@@ -229,20 +251,21 @@ def _(r):
     r.step("Log -1x5, 2001x5, 100x0, 100x101 and 100x2.5")
     for w, n in bad:
         r.log_set("Deadlift", w, n); expect(r.page.get_by_role("alert").first).to_be_visible()
-    assert len(r.storage("gym.liftSets")) == 2, "a rejected set was saved"
+    mine = [s for s in r.storage("gym.liftSets") if not s["id"].startswith("demo-")]
+    assert len(mine) == 2, "a rejected set was saved"
     r.notes.append("2 boundary sets accepted; all 5 invalid sets rejected with an error; 2 sets stored.")
 
 
 @scenario("E2E-10", "Data and session survive a refresh and a new tab", "Persistence",
           "After reload the member is still signed in with the same membership and history; a new tab opens straight to the member home.")
 def _(r):
-    r.login("member@demo.gym", "demo123"); r.page.wait_for_url("**/dashboard")
+    r.new_member()
     r.log_set("Overhead Press", 95, 5)
     r.step("Reload the page and choose Overhead Press")
     r.page.reload()
-    expect(r.page.get_by_text("Signed in as Demo Member (member)")).to_be_visible()
+    expect(r.page.get_by_text("Signed in as Ava Thompson (member)")).to_be_visible()
     r.page.get_by_label("Exercise").select_option(label="Overhead Press")
-    expect(r.page.locator("tbody tr")).to_have_count(1)
+    expect(r.history_rows()).to_have_count(1)
     r.step("Open the app in a new tab")
     p2 = r.page.context.new_page()
     p2.goto(BASE + "/"); p2.wait_for_url("**/dashboard")
@@ -308,13 +331,154 @@ def _(r):
           "With the browser in America/New_York at 8:00 pm on Dec 1, a logged set shows the date 2026-12-01.")
 def _(r):
     r.page.clock.set_fixed_time(datetime.fromisoformat("2026-12-02T01:00:00+00:00"))  # 8 pm Dec 1 in New York
-    r.login("member@demo.gym", "demo123"); r.page.wait_for_url("**/dashboard")
-    r.step("Set the clock to 8:00 pm Eastern on Dec 1; log Bench Press 135x5")
+    r.new_member()
+    r.step("Set the clock to 8:00 pm Eastern on Dec 1; sign up a member; log Bench Press 135x5")
     r.log_set("Bench Press", 135, 5)
-    shown = r.page.locator("tbody tr").first.locator("td").first.inner_text()
+    shown = r.history_rows().first.locator("td").first.inner_text()
     r.notes.append(f"History shows {shown}.")
     assert shown == "2026-12-01", "LiftService dates sessions by the UTC day"
 
+
+@scenario("E2E-15", "Member browses the membership plans", "Browse membership plans",
+          "Member home lists Monthly (30 days, 5 grace), Semester (120, 7) and Annual (365, 14), with the member's own plan marked.")
+def _(r):
+    r.step("Log in as member@demo.gym and find Membership plans")
+    r.login("member@demo.gym", "demo123"); r.page.wait_for_url("**/dashboard")
+    table = r.page.get_by_role("table", name="Membership plans")
+    expect(table.locator("tbody tr")).to_have_count(3)
+    rows = [row.locator("td").all_inner_texts() for row in table.locator("tbody tr").all()]
+    assert rows == [["Monthly", "30 days", "5 days", "Your plan"], ["Semester", "120 days", "7 days", ""],
+                    ["Annual", "365 days", "14 days", ""]], rows
+    expect(r.page.get_by_text("To start, renew or change a plan, ask at the front desk.")).to_be_visible()
+    r.notes.append("3 plans shown, shortest first, with Monthly marked 'Your plan'.")
+
+
+@scenario("E2E-16", "Member sees personal records and training stats", "View stats and personal records",
+          "A heavier set is announced as a new record; stats show 1 workout, 2 sets, 1,545 lbs; the record table shows 155 lbs x 3 with a 171 lb estimated max; the demo member's seeded records appear.")
+def _(r):
+    r.step("Sign up a new member; check the empty record book")
+    r.new_member()
+    expect(r.page.get_by_text("No personal records yet. Log a set to start.")).to_be_visible()
+    r.step("Log Bench Press 135x8, then 155x3")
+    r.log_set("Bench Press", 135, 8)
+    r.log_set("Bench Press", 155, 3)
+    expect(r.page.get_by_role("status")).to_have_text("Logged set 2: Bench Press, 155 lbs x 3. New personal record!")
+    stats = [r.stat("Workouts"), r.stat("Sets"), r.stat("Total lifted")]
+    assert stats == ["1", "2", "1,545 lbs"], stats
+    record = r.page.get_by_role("table", name="Personal records").locator("tbody tr").first.locator("td").all_inner_texts()
+    assert record[:3] == ["Bench Press", "155 lbs x 3", "171 lbs"], record
+    r.page.screenshot(path=str(OUT / "E2E-16.png"), full_page=True)
+    r.signout()
+    r.step("Log in as the demo member and read their records")
+    r.login("member@demo.gym", "demo123"); r.page.wait_for_url("**/dashboard")
+    expect(r.page.get_by_role("table", name="Personal records").locator("tbody tr")).to_have_count(5)
+    r.notes.append(f"Record announced; stats {stats}; best set {record[1]}, est. max {record[2]}; demo member has 5 records.")
+
+
+@scenario("E2E-17", "Member edits their profile", "Edit member profile",
+          "Name and email saved and shown in the header at once; the new email logs in and the old one no longer does; another member's email is refused.")
+def _(r):
+    r.new_member()
+    r.step("Try another member's email (member@demo.gym)")
+    r.fill("Name", "Ava T.", exact=True)
+    r.page.get_by_label("Email", exact=True).last.fill("member@demo.gym")
+    r.page.get_by_role("button", name="Save profile").click()
+    expect(r.page.get_by_role("alert")).to_have_text("An account with that email already exists")
+    r.step("Change to Ava T. / ava.t@example.com and save")
+    r.page.get_by_label("Email", exact=True).last.fill("ava.t@example.com")
+    r.page.get_by_role("button", name="Save profile").click()
+    expect(r.page.get_by_text("Profile saved")).to_be_visible()
+    expect(r.page.get_by_text("Signed in as Ava T. (member)")).to_be_visible()
+    r.signout()
+    r.step("Log in with the old email, then the new one")
+    r.login("ava@example.com", "password1")
+    expect(r.page.get_by_text("Wrong email or password")).to_be_visible()
+    r.login("ava.t@example.com", "password1"); r.page.wait_for_url("**/dashboard")
+    r.notes.append("Duplicate refused; header updated immediately; old email refused; new email logged in.")
+
+
+@scenario("E2E-18", "Staff dashboard shows today at the gym", "View the staff dashboard",
+          "Dashboard shows 7 members, 4 who can train, 0 check-ins and Priya Shah's plan ending in 3 days; checking Jordan in makes 1 check-in; assigning Sofia a plan makes 5 who can train.")
+def _(r):
+    r.login("staff@demo.gym", "demo123"); r.page.wait_for_url("**/admin")
+    r.step("Read the headline numbers and the ending-soon list")
+    first = [r.stat(x) for x in ["Members", "Can train today", "Checked in today", "Ending within 7 days"]]
+    assert first == ["7", "4", "0", "1"], first
+    expect(r.page.get_by_text(re.compile(r"Priya Shah: Semester ends \d{4}-\d{2}-\d{2} \(in 3 days\)"))).to_be_visible()
+    r.step("Check in Jordan Reyes; assign Sofia Martinez the Monthly plan")
+    r.page.get_by_role("button", name="Check in Jordan Reyes").click()
+    expect(r.page.get_by_role("group", name="Checked in today", exact=True).locator("dd")).to_have_text("1")
+    r.page.get_by_role("button", name="Assign plan to Sofia Martinez").click()
+    expect(r.page.get_by_role("group", name="Can train today", exact=True).locator("dd")).to_have_text("5")
+    r.page.screenshot(path=str(OUT / "E2E-18.png"), full_page=True)
+    r.notes.append(f"Started at {first}; 1 check-in after Jordan; 5 can train after Sofia's plan.")
+
+
+@scenario("E2E-19", "Pages fit a phone screen", "Usability (390 px wide)",
+          "Login, member home and staff home all fit a 390-pixel-wide screen with no sideways scrolling.")
+def _(r):
+    r.page.set_viewport_size({"width": 390, "height": 844})
+    fits = lambda: r.page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    widths = {}
+    r.step("Open the login page at 390 px wide")
+    r.page.goto(BASE + "/login")
+    expect(r.page.get_by_role("heading", name="Log in")).to_be_visible(); widths["login"] = fits()
+    r.step("Log in as the member, then as staff")
+    r.login("member@demo.gym", "demo123")
+    expect(r.page.get_by_role("heading", name="Member home")).to_be_visible(); widths["member home"] = fits()
+    r.signout()
+    r.login("staff@demo.gym", "demo123")
+    expect(r.page.get_by_role("heading", name="Staff home")).to_be_visible(); widths["staff home"] = fits()
+    r.page.screenshot(path=str(OUT / "E2E-19.png"), full_page=True)
+    r.notes.append("Fits: " + ", ".join(f"{k} {'yes' if v else 'no'}" for k, v in widths.items()) + ".")
+    assert all(widths.values()), "a page scrolls sideways"
+
+
+@scenario("E2E-20", "Member sees a progress chart for each lift", "View lift progress",
+          "Bench Press chart has one point per workout day (135, 145, 150 lbs); logging 155 lbs adds a point and moves the latest label to 155 lbs; an exercise done on only one day shows a hint instead.")
+def _(r):
+    r.step("Log in as member@demo.gym and pick Bench Press")
+    r.login("member@demo.gym", "demo123"); r.page.wait_for_url("**/dashboard")
+    r.page.get_by_label("Exercise").select_option(label="Bench Press")
+    chart = r.page.get_by_role("img", name=re.compile("^Heaviest Bench Press set each day"))
+    expect(chart).to_have_attribute("aria-label", re.compile(r": 135 lbs on .*, 150 lbs on .*, over 3 workouts"))
+    expect(chart.locator("circle.point")).to_have_count(3)
+    r.step("Log Bench Press 155 lbs x 3")
+    r.log_set("Bench Press", 155, 3)
+    expect(chart.locator("circle.point")).to_have_count(4)
+    expect(chart.locator("text.value")).to_have_text("155 lbs")
+    r.page.locator("figure.chart").screenshot(path=str(OUT / "E2E-20.png"))
+    r.step("Pick Barbell Row (logged on one day only)")
+    r.page.get_by_label("Exercise").select_option(label="Barbell Row")
+    expect(r.page.get_by_text("Log Barbell Row on two different days to see a progress chart.")).to_be_visible()
+    r.notes.append("3 points (135 to 150 lbs), then 4 with the latest label 155 lbs; Barbell Row shows the two-day hint.")
+
+
+@scenario("E2E-21", "Dark mode follows the device and remembers a choice", "Usability (dark mode)",
+          "A device set to dark starts dark; the Dark mode button switches to light and back; the choice survives a reload and logging in.")
+def _(r):
+    bg = lambda: r.page.evaluate("getComputedStyle(document.body).backgroundColor")
+    r.step("Open the app on a device set to dark mode")
+    r.page.emulate_media(color_scheme="dark")
+    r.page.goto(BASE + "/login")
+    expect(r.page.locator("html")).to_have_attribute("data-theme", "dark")
+    dark_bg = bg()
+    r.step("Click Dark mode to turn it off, then reload")
+    toggle = r.page.get_by_role("button", name="Dark mode")
+    expect(toggle).to_have_attribute("aria-pressed", "true")
+    toggle.click()
+    expect(r.page.locator("html")).to_have_attribute("data-theme", "light")
+    light_bg = bg()
+    r.page.reload()
+    expect(r.page.locator("html")).to_have_attribute("data-theme", "light")
+    r.step("Turn dark mode back on and log in as staff")
+    r.page.get_by_role("button", name="Dark mode").click()
+    r.login("staff@demo.gym", "demo123"); r.page.wait_for_url("**/admin")
+    expect(r.page.locator("html")).to_have_attribute("data-theme", "dark")
+    expect(r.page.get_by_role("button", name="Dark mode")).to_have_attribute("aria-pressed", "true")
+    r.page.screenshot(path=str(OUT / "E2E-21.png"), full_page=True)
+    assert dark_bg != light_bg, "the page looks the same in both themes"
+    r.notes.append(f"Started dark (background {dark_bg}); light after the toggle ({light_bg}) and after a reload; dark again after logging in.")
 
 # ------------------------------------------------------------------ runner
 with sync_playwright() as p:
