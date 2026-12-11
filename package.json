@@ -25,7 +25,7 @@
     "eject": "react-scripts eject",
     "test:coverage": "react-scripts test --watchAll=false --coverage",
     "lint": "eslint --max-warnings=0 \"src/**/*.{js,ts,tsx}\"",
-    "lint:analysis": "eslint --no-eslintrc -c .eslintrc.analysis.json \"src/**/*.{js,ts,tsx}\" \"server/**/*.js\""
+    "lint:analysis": "eslint --max-warnings=0 --no-eslintrc -c .eslintrc.analysis.json \"src/**/*.{js,ts,tsx}\" \"server/**/*.js\""
   },
   "eslintConfig": {
     "extends": [
