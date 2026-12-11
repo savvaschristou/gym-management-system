@@ -137,6 +137,25 @@ describe('validateSetInput', () => {
     });
   });
 
+  describe('progress', () => {
+    it("gives each day's best set, oldest day first, with its estimated one-rep max", () => {
+      const { service } = setup();
+      service.logSet(ava, { exerciseId: 'bench', weightLbs: 145, reps: 6 }, FRIDAY);
+      service.logSet(ava, { exerciseId: 'bench', weightLbs: 135, reps: 8 }, MONDAY);
+      service.logSet(ava, { exerciseId: 'bench', weightLbs: 135, reps: 10 }, MONDAY_LATER);
+      service.logSet(ava, { exerciseId: 'squat', weightLbs: 225, reps: 5 }, MONDAY);
+      service.logSet(liam, { exerciseId: 'bench', weightLbs: 315, reps: 1 }, MONDAY);
+      expect(service.progress(ava, 'bench')).toEqual([
+        { date: '2026-11-09', weightLbs: 135, reps: 10, estimatedOneRepMax: 180 },
+        { date: '2026-11-13', weightLbs: 145, reps: 6, estimatedOneRepMax: 174 },
+      ]);
+    });
+
+    it('is empty for an exercise the member has never logged', () => {
+      expect(setup().service.progress(ava, 'deadlift')).toEqual([]);
+    });
+  });
+
   describe('stats', () => {
     it('counts workout days, sets and total volume', () => {
       const { service } = setup();

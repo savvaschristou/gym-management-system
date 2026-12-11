@@ -3,10 +3,11 @@ import type { FormEvent, JSX } from 'react';
 import type { SessionUser } from '../domain/auth/User';
 import type { LiftService } from '../services/lifts/LiftService';
 import LiftHistory from './LiftHistory';
+import LiftProgressChart from './LiftProgressChart';
 
 /**
  * The member's lift log: pick an exercise, enter weight and reps, log the
- * set, and see the history for that exercise underneath. Rules (validation,
+ * set, and see the progress chart and history for that exercise underneath. Rules (validation,
  * sessions, set numbers, personal records) live in LiftService.
  */
 interface LiftLogProps {
@@ -23,6 +24,7 @@ export default function LiftLog({ service, user, onLogged }: LiftLogProps): JSX.
   const [reps, setReps] = useState('');
   const [errors, setErrors] = useState<string[]>([]);
   const [message, setMessage] = useState('');
+  const exerciseName = exercises.find((e) => e.id === exerciseId)?.name ?? '';
 
   function handleSubmit(e: FormEvent): void {
     e.preventDefault();
@@ -70,10 +72,8 @@ export default function LiftLog({ service, user, onLogged }: LiftLogProps): JSX.
           {message}
         </p>
       )}
-      <LiftHistory
-        exerciseName={exercises.find((e) => e.id === exerciseId)?.name ?? ''}
-        rows={exerciseId ? service.history(user, exerciseId) : []}
-      />
+      <LiftProgressChart exerciseName={exerciseName} points={exerciseId ? service.progress(user, exerciseId) : []} />
+      <LiftHistory exerciseName={exerciseName} rows={exerciseId ? service.history(user, exerciseId) : []} />
     </section>
   );
 }

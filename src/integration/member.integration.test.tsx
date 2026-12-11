@@ -67,6 +67,7 @@ describe('Integration: member home', () => {
     expect(screen.getByRole('status').textContent).toBe('Logged set 2: Bench Press, 155 lbs x 3. New personal record!');
 
     expect([stat('Workouts'), stat('Sets'), stat('Total lifted')]).toEqual(['1', '2', '1,545 lbs']);
+    expect(screen.getByText('Log Bench Press on two different days to see a progress chart.')).toBeTruthy();
     const record = within(screen.getByRole('table', { name: 'Personal records' })).getAllByRole('row')[1];
     expect(within(record).getAllByRole('cell').map((c) => c.textContent).slice(0, 3)).toEqual([
       'Bench Press',

@@ -47,6 +47,15 @@ export interface PersonalRecord {
   date: string;
 }
 
+/** One workout day's best set of an exercise, for the progress chart. */
+export interface ProgressPoint {
+  /** The day as 'YYYY-MM-DD' in the browser's time zone. */
+  date: string;
+  weightLbs: number;
+  reps: number;
+  estimatedOneRepMax: number;
+}
+
 export interface TrainingStats {
   /** Days with at least one logged set. */
   workouts: number;
@@ -114,6 +123,27 @@ export class LiftService {
       const { weightLbs, reps } = best.set;
       return [{ exercise, weightLbs, reps, estimatedOneRepMax: estimatedOneRepMax(weightLbs, reps), date: localDay(best.startedAt) }];
     });
+  }
+
+  /**
+   * The member's best set of one exercise on each day they trained it, oldest
+   * day first, with its estimated one-rep max. The progress chart plots these.
+   */
+  progress(user: SessionUser, exerciseId: string): ProgressPoint[] {
+    const bestByDay = new Map<string, LiftSet>();
+    this.setsOf(user.id)
+      .filter(({ set }) => set.exerciseId === exerciseId)
+      .forEach(({ set, startedAt }) => {
+        const day = localDay(startedAt);
+        const best = bestByDay.get(day);
+        if (!best || isBetterSet(set, best)) bestByDay.set(day, set);
+      });
+    return Array.from(bestByDay, ([date, { weightLbs, reps }]) => ({
+      date,
+      weightLbs,
+      reps,
+      estimatedOneRepMax: estimatedOneRepMax(weightLbs, reps),
+    })).sort((a, b) => a.date.localeCompare(b.date));
   }
 
   /** Totals across everything the member has logged. */
