@@ -1,6 +1,6 @@
 import { AuthSession } from './AuthSession';
 import { DemoAuthProvider } from './DemoAuthProvider';
-import { fakeStorage } from '../../testUtils';
+import { defined, fakeStorage } from '../../testUtils';
 
 describe('AuthSession', () => {
   it('notifies listeners on sign in and sign out', async () => {
@@ -50,7 +50,7 @@ describe('AuthSession remembers the user', () => {
     const store = fakeStorage();
     const session = new AuthSession(new DemoAuthProvider(), store);
     const user = await session.signIn('member@demo.gym', 'demo123');
-    expect(JSON.parse(store.raw('gym.session')!)).toEqual(user);
+    expect(JSON.parse(defined(store.raw('gym.session'), 'saved session'))).toEqual(user);
   });
 
   it('forgets the user on sign out', async () => {
@@ -65,5 +65,35 @@ describe('AuthSession remembers the user', () => {
     const store = fakeStorage({ 'gym.session': '{not valid json' });
     const session = new AuthSession(new DemoAuthProvider(), store);
     expect(session.currentUser).toBeNull();
+  });
+
+  describe('updateCurrentUser', () => {
+    it('replaces the signed-in user, saves it and notifies listeners', async () => {
+      const store = fakeStorage();
+      const session = new AuthSession(new DemoAuthProvider(), store);
+      const user = await session.signIn('member@demo.gym', 'demo123');
+      const listener = jest.fn();
+      session.subscribe(listener);
+
+      const renamed = { ...defined(user, 'signed-in user'), displayName: 'Dana Member' };
+      session.updateCurrentUser(renamed);
+      expect(session.currentUser).toEqual(renamed);
+      expect(listener).toHaveBeenCalledWith(renamed);
+      expect(new AuthSession(new DemoAuthProvider(), store).currentUser).toEqual(renamed);
+    });
+
+    it('ignores a different user, or nobody signed in', async () => {
+      const session = new AuthSession(new DemoAuthProvider());
+      const listener = jest.fn();
+      session.subscribe(listener);
+      const stranger = { id: 'x', email: 'x@example.com', displayName: 'X', role: 'member' as const };
+      session.updateCurrentUser(stranger);
+      expect(session.currentUser).toBeNull();
+
+      await session.signIn('member@demo.gym', 'demo123');
+      session.updateCurrentUser(stranger);
+      expect(session.currentUser?.email).toBe('member@demo.gym');
+      expect(listener).toHaveBeenCalledTimes(1); // only the sign-in
+    });
   });
 });

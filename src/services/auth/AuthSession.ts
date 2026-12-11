@@ -13,7 +13,8 @@ const SESSION_KEY = 'gym.session';
  * injected and can be swapped without changing this class.
  *
  * OBSERVER: this class is the subject. subscribe() registers listeners,
- * and signIn()/signOut() notify them when the current user changes.
+ * and signIn(), signOut() and updateCurrentUser() notify them when the
+ * current user changes.
  *
  * Staying signed in: when a store is passed in (App passes localStorage),
  * the signed-in user is saved under 'gym.session' and read back when the
@@ -52,6 +53,17 @@ export class AuthSession {
       this.notify();
     }
     return user;
+  }
+
+  /**
+   * Replaces the signed-in user's details after they change (a new name or
+   * email) and notifies listeners. Ignored unless it is the same person.
+   */
+  updateCurrentUser(user: SessionUser): void {
+    if (this.user?.id !== user.id) return;
+    this.user = user;
+    this.store?.setItem(SESSION_KEY, JSON.stringify(user));
+    this.notify();
   }
 
   signOut(): void {
