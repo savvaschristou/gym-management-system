@@ -1,13 +1,243 @@
+/* Gym Management System: one small stylesheet for the whole app. */
+
+:root {
+  --ink: #1c1f23;
+  --muted: #5d6670;
+  --line: #d8dde3;
+  --surface: #ffffff;
+  --page: #f4f6f8;
+  --accent: #1f5fbf;
+  --accent-ink: #ffffff;
+  --good: #1d6b3a;
+  --good-bg: #e7f4ec;
+  --bad: #a3192c;
+  --bad-bg: #fbe9ec;
+  --radius: 8px;
+}
+
+body {
+  background: var(--page);
+  color: var(--ink);
+}
+
 .App {
-  max-width: 400px;
-  margin: 2rem auto;
-  font-family: sans-serif;
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 0 16px 48px;
+  line-height: 1.45;
 }
 
-.App div {
-  margin-bottom: 0.75rem;
+/* Header bar on the signed-in pages */
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 8px;
+}
+.topbar .brand {
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+.topbar .who {
+  margin-left: auto;
+  color: var(--muted);
 }
 
-.App [role='alert'] {
-  color: #b00020;
+h1 {
+  font-size: 1.6rem;
+  margin: 20px 0 12px;
+}
+h2 {
+  font-size: 1.15rem;
+  margin: 0 0 12px;
+}
+h3 {
+  font-size: 1rem;
+  margin: 18px 0 8px;
+}
+
+/* Each part of a page is a card */
+section,
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+  margin: 0 0 16px;
+}
+
+/* Login and sign-up */
+.auth {
+  max-width: 420px;
+  margin: 48px auto 0;
+}
+.auth h1 {
+  margin-top: 0;
+}
+.auth .field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+.auth .demo {
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin-top: 16px;
+}
+.auth .demo ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+/* Forms that sit on one line: label, field, label, field, button */
+.inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-bottom: 12px;
+}
+.inline-form label {
+  color: var(--muted);
+}
+
+input,
+select,
+button {
+  font: inherit;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+}
+input[type='number'] {
+  width: 90px;
+}
+input:focus,
+select:focus,
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+button {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  cursor: pointer;
+}
+button:hover {
+  filter: brightness(0.92);
+}
+button.secondary {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+/* Messages */
+.notice,
+.error {
+  padding: 8px 12px;
+  border-radius: 6px;
+  margin: 8px 0;
+}
+.notice {
+  background: var(--good-bg);
+  color: var(--good);
+}
+.error,
+[role='alert'] {
+  background: var(--bad-bg);
+  color: var(--bad);
+  padding: 8px 12px;
+  border-radius: 6px;
+  margin: 8px 0;
+}
+.hint {
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin: 10px 0 0;
+}
+
+/* Tables */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+th,
+td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+th {
+  color: var(--muted);
+  font-weight: 600;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Headline numbers */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 0 0 16px;
+}
+.stats > div {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+}
+.stats dt {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.stats dd {
+  margin: 2px 0 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+/* Two tables side by side, stacking on narrow screens */
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  align-items: start;
+  gap: 16px;
+}
+
+a {
+  color: var(--accent);
+}
+
+/* The membership card */
+.membership .plan {
+  font-size: 1.2rem;
+  font-weight: 700;
+  margin: 0;
+}
+.membership p {
+  margin: 4px 0;
+}
+
+@media (max-width: 640px) {
+  .topbar {
+    flex-wrap: wrap;
+  }
+  .topbar .who {
+    margin-left: 0;
+  }
+  table {
+    font-size: 0.9rem;
+  }
 }
