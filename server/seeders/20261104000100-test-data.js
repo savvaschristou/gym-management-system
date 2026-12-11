@@ -78,6 +78,17 @@ const EXERCISES = [
 ];
 
 function build() {
+  const users = buildUsers();
+  const staffIds = users.filter((u) => u.role === 'staff').map((u) => u.user_id);
+  const memberIds = users.filter((u) => u.role === 'member').map((u) => u.user_id);
+  const { memberships, canTrain } = buildMemberships(memberIds);
+  const checkIns = buildCheckIns(canTrain, staffIds);
+  const exercises = EXERCISES.map(([name, group], i) => ({ exercise_id: i + 1, name, muscle_group: group }));
+  const { sessions, sets } = buildWorkouts(memberIds, canTrain);
+  return { users, plans: PLANS, exercises, memberships, checkIns, sessions, sets };
+}
+
+function buildUsers() {
   const users = [];
   STAFF.forEach(([email, name], i) =>
     users.push({ user_id: i + 1, email, display_name: name, password_hash: PASSWORD_HASH, role: 'staff', created_at: timestamp(-200 + i, 9, 0) })
@@ -85,34 +96,31 @@ function build() {
   MEMBERS.forEach(([email, name], i) =>
     users.push({ user_id: STAFF.length + i + 1, email, display_name: name, password_hash: PASSWORD_HASH, role: 'member', created_at: timestamp(-180 + i * 7, 10, 30) })
   );
-  const staffIds = users.filter((u) => u.role === 'staff').map((u) => u.user_id);
-  const memberIds = users.filter((u) => u.role === 'member').map((u) => u.user_id);
+  return users;
+}
 
+/**
+ * Start and end (days from today) and state for the i-th member's current
+ * membership, so the members cover every status.
+ */
+function membershipShape(i, plan) {
+  if (i === 0) return { start: 0, end: 30, state: 'active' }; // the demo member: Monthly, starts today (matches the app)
+  if (i <= 3) return { start: -32, end: -2, state: 'active' }; // ended 2 days ago: in the grace period
+  if (i <= 6) return { start: -60, end: -30, state: 'active' }; // ended a month ago: expired
+  if (i <= 8) return { start: -20, end: -20 + plan.duration_days, state: 'frozen' };
+  if (i === 9) return { start: -40, end: -40 + plan.duration_days, state: 'cancelled' };
+  const start = -between(1, 25);
+  return { start, end: start + plan.duration_days, state: 'active' };
+}
+
+function buildMemberships(memberIds) {
   // One current membership per member, spread across every status.
   const memberships = [];
   const canTrain = []; // members whose membership lets them in today (active or grace)
   memberIds.forEach((userId, i) => {
     const plan = PLANS[i % 3]; // only plans still sold
-    let start;
-    let end;
-    let state = 'active';
-    if (i === 0) {
-      [start, end] = [0, 30]; // the demo member: Monthly, starts today (matches the app)
-    } else if (i <= 3) {
-      [start, end] = [-32, -2]; // ended 2 days ago: in the grace period
-    } else if (i <= 6) {
-      [start, end] = [-60, -30]; // ended a month ago: expired
-    } else if (i <= 8) {
-      [start, end] = [-20, -20 + plan.duration_days];
-      state = 'frozen';
-    } else if (i === 9) {
-      [start, end] = [-40, -40 + plan.duration_days];
-      state = 'cancelled';
-    } else {
-      start = -between(1, 25);
-      end = start + plan.duration_days;
-    }
-    const planId = i === 0 ? 1 : i <= 6 ? 1 : plan.plan_id;
+    const { start, end, state } = membershipShape(i, plan);
+    const planId = i <= 6 ? 1 : plan.plan_id; // the demo, grace and expired members are on Monthly
     memberships.push({ user_id: userId, plan_id: planId, start_date: date(start), end_date: date(end), state });
     if (state === 'active' && end >= -5) canTrain.push(userId);
   });
@@ -121,7 +129,10 @@ function build() {
     memberships.push({ user_id: userId, plan_id: 4, start_date: date(-150), end_date: date(-60), state: 'active' })
   );
   memberships.forEach((m, i) => (m.membership_id = i + 1));
+  return { memberships, canTrain };
+}
 
+function buildCheckIns(canTrain, staffIds) {
   const checkIns = [];
   for (let i = 0; i < 60; i++) {
     checkIns.push({
@@ -131,10 +142,11 @@ function build() {
       checked_in_at: timestamp(-between(0, 29), between(6, 20), between(0, 59)),
     });
   }
+  return checkIns;
+}
 
-  const exercises = EXERCISES.map(([name, group], i) => ({ exercise_id: i + 1, name, muscle_group: group }));
-  const strength = Object.fromEntries(memberIds.map((id) => [id, 0.6 + rand() * 0.7])); // each member's strength
-
+function buildWorkouts(memberIds, canTrain) {
+  const strength = new Map(memberIds.map((id) => [id, 0.6 + rand() * 0.7])); // each member's strength
   const sessions = [];
   const sets = [];
   for (let s = 1; s <= 40; s++) {
@@ -145,25 +157,29 @@ function build() {
       started_at: timestamp(-between(0, 29), between(6, 20), pick([0, 15, 30, 45])),
       notes: pick([null, null, 'Felt strong today', 'Short on time', 'Deload week', 'New gym shoes']),
     });
-    const chosen = new Set();
-    const count = between(2, 3);
-    while (chosen.size < count) chosen.add(between(0, EXERCISES.length - 1));
-    for (const e of chosen) {
-      const base = EXERCISES[e][2];
-      for (let n = 1; n <= 3; n++) {
-        sets.push({
-          set_id: sets.length + 1,
-          session_id: s,
-          exercise_id: e + 1,
-          set_number: n,
-          weight_lbs: Math.round((base * strength[userId]) / 5) * 5,
-          reps: between(5, 10),
-        });
-      }
+    addSessionSets(sets, s, strength.get(userId));
+  }
+  return { sessions, sets };
+}
+
+/** Three sets each of two or three different exercises, scaled to the member's strength. */
+function addSessionSets(sets, sessionId, strength) {
+  const chosen = new Set();
+  const count = between(2, 3);
+  while (chosen.size < count) chosen.add(between(0, EXERCISES.length - 1));
+  for (const e of chosen) {
+    const base = EXERCISES.at(e)[2];
+    for (let n = 1; n <= 3; n++) {
+      sets.push({
+        set_id: sets.length + 1,
+        session_id: sessionId,
+        exercise_id: e + 1,
+        set_number: n,
+        weight_lbs: Math.round((base * strength) / 5) * 5,
+        reps: between(5, 10),
+      });
     }
   }
-
-  return { users, plans: PLANS, exercises, memberships, checkIns, sessions, sets };
 }
 
 module.exports = {
