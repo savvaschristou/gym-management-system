@@ -15,13 +15,18 @@ interface MembershipCardProps {
   today: string;
 }
 
-export const STATUS_LABEL: Record<MembershipStatus, string> = {
-  active: 'Active',
-  grace: 'Grace period',
-  expired: 'Expired',
-  frozen: 'Frozen',
-  cancelled: 'Cancelled',
-};
+const STATUS_LABEL = new Map<MembershipStatus, string>([
+  ['active', 'Active'],
+  ['grace', 'Grace period'],
+  ['expired', 'Expired'],
+  ['frozen', 'Frozen'],
+  ['cancelled', 'Cancelled'],
+]);
+
+/** How a status is shown to people, e.g. 'grace' becomes "Grace period". */
+export function statusLabel(status: MembershipStatus): string {
+  return STATUS_LABEL.get(status) ?? status;
+}
 
 export default function MembershipCard({ membership, plan, today }: MembershipCardProps): JSX.Element {
   if (!membership || !plan) {
@@ -34,10 +39,10 @@ export default function MembershipCard({ membership, plan, today }: MembershipCa
   }
 
   return (
-    <section>
+    <section className="membership">
       <h2>Membership</h2>
-      <p>{plan.name}</p>
-      <p>Status: {STATUS_LABEL[membershipStatus(membership, plan, today)]}</p>
+      <p className="plan">{plan.name}</p>
+      <p>Status: {statusLabel(membershipStatus(membership, plan, today))}</p>
       <p>Ends {membership.endDate}</p>
     </section>
   );

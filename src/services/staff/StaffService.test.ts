@@ -155,4 +155,40 @@ describe('StaffService', () => {
     expect(() => service.checkIn(member, 'liam', TODAY)).toThrow(NotAuthorizedError);
     expect(() => service.assignPlan(member, 'ava', 'monthly', TODAY)).toThrow(NotAuthorizedError);
   });
+
+  describe('dashboard', () => {
+    it("summarizes today's members, statuses, check-ins, plan mix and memberships ending soon", () => {
+      const { service, memberships, checkIns } = setup();
+      memberships.save(membership('ava', '2026-11-18')); // active, 5 days left
+      memberships.save(membership('liam', '2026-11-10')); // ended 3 days ago: grace
+      memberships.save({ ...membership('mia', '2027-10-01'), planId: 'annual' });
+      // Mia's plan is not stored in this setup, so she counts as having none.
+      checkIns.save({ id: 'c1', memberId: 'ava', staffId: 's1', checkedInAt: '2026-11-13T15:00:00.000Z' });
+      checkIns.save({ id: 'c2', memberId: 'ava', staffId: 's1', checkedInAt: '2026-11-12T15:00:00.000Z' });
+
+      const d = service.dashboard(staff, TODAY);
+      expect(d).toMatchObject({ members: 3, canTrain: 2, checkInsToday: 1 });
+      expect(Object.fromEntries(d.statusCounts.map((c) => [c.status, c.count]))).toEqual({
+        active: 1, grace: 1, expired: 0, frozen: 0, cancelled: 0, none: 1,
+      });
+      expect(d.planMix).toEqual([{ plan: monthly, members: 2 }]);
+      expect(d.expiringSoon.map((e) => [e.member.displayName, e.daysLeft])).toEqual([['Ava Thompson', 5]]);
+    });
+
+    it('lists memberships ending within 7 days, soonest first, and nothing further out', () => {
+      const { service, memberships } = setup();
+      memberships.save(membership('ava', '2026-11-20')); // 7 days
+      memberships.save(membership('liam', '2026-11-13')); // ends today
+      memberships.save(membership('mia', '2026-11-21')); // 8 days
+      expect(service.dashboard(staff, TODAY).expiringSoon.map((e) => [e.member.id, e.daysLeft])).toEqual([
+        ['liam', 0],
+        ['ava', 7],
+      ]);
+    });
+
+    it('is for staff only', () => {
+      const member = { ...staff, id: 'ava', role: 'member' as const };
+      expect(() => setup().service.dashboard(member, TODAY)).toThrow(NotAuthorizedError);
+    });
+  });
 });
