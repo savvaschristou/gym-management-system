@@ -105,6 +105,53 @@ describe('validateSetInput', () => {
     expect(validateSetInput({ exerciseId: 'squat', weightLbs: NaN, reps: 2.5 })).toHaveLength(2);
   });
 
+  describe('personal records', () => {
+    it('flags a set that beats the earlier best, but not the first set or a weaker one', () => {
+      const { service } = setup();
+      const first = service.logSet(ava, { exerciseId: 'bench', weightLbs: 135, reps: 8 }, MONDAY);
+      const weaker = service.logSet(ava, { exerciseId: 'bench', weightLbs: 135, reps: 6 }, MONDAY);
+      const moreReps = service.logSet(ava, { exerciseId: 'bench', weightLbs: 135, reps: 10 }, FRIDAY);
+      const heavier = service.logSet(ava, { exerciseId: 'bench', weightLbs: 145, reps: 3 }, FRIDAY);
+      expect([first, weaker, moreReps, heavier].map((r) => r.ok && r.personalRecord)).toEqual([false, false, true, true]);
+    });
+
+    it("lists each exercise's best set with an estimated one-rep max, by exercise name", () => {
+      const { service } = setup();
+      service.logSet(ava, { exerciseId: 'bench', weightLbs: 135, reps: 8 }, MONDAY);
+      service.logSet(ava, { exerciseId: 'squat', weightLbs: 225, reps: 5 }, MONDAY);
+      service.logSet(ava, { exerciseId: 'bench', weightLbs: 155, reps: 3 }, FRIDAY);
+      service.logSet(ava, { exerciseId: 'bench', weightLbs: 145, reps: 6 }, FRIDAY);
+      expect(service.personalRecords(ava).map(({ exercise, ...rest }) => ({ name: exercise.name, ...rest }))).toEqual([
+        { name: 'Back Squat', weightLbs: 225, reps: 5, estimatedOneRepMax: 263, date: '2026-11-09' },
+        { name: 'Bench Press', weightLbs: 155, reps: 3, estimatedOneRepMax: 171, date: '2026-11-13' },
+      ]);
+    });
+
+    it("counts only the member's own sets", () => {
+      const { service } = setup();
+      service.logSet(liam, { exerciseId: 'bench', weightLbs: 315, reps: 1 }, MONDAY);
+      service.logSet(ava, { exerciseId: 'bench', weightLbs: 135, reps: 5 }, MONDAY);
+      expect(service.personalRecords(ava).map((r) => r.weightLbs)).toEqual([135]);
+      const avaHeavier = service.logSet(ava, { exerciseId: 'bench', weightLbs: 140, reps: 5 }, FRIDAY);
+      expect(avaHeavier.ok && avaHeavier.personalRecord).toBe(true);
+    });
+  });
+
+  describe('stats', () => {
+    it('counts workout days, sets and total volume', () => {
+      const { service } = setup();
+      service.logSet(ava, { exerciseId: 'bench', weightLbs: 135, reps: 8 }, MONDAY);
+      service.logSet(ava, { exerciseId: 'squat', weightLbs: 185, reps: 5 }, MONDAY_LATER);
+      service.logSet(ava, { exerciseId: 'bench', weightLbs: 0, reps: 12 }, FRIDAY);
+      service.logSet(liam, { exerciseId: 'bench', weightLbs: 225, reps: 5 }, FRIDAY);
+      expect(service.stats(ava)).toEqual({ workouts: 2, sets: 3, totalVolumeLbs: 135 * 8 + 185 * 5 });
+    });
+
+    it('is all zeros before anything is logged', () => {
+      expect(setup().service.stats(ava)).toEqual({ workouts: 0, sets: 0, totalVolumeLbs: 0 });
+    });
+  });
+
   describe('in Kentucky (America/New_York)', () => {
     const originalTz = process.env.TZ;
     beforeEach(() => {
