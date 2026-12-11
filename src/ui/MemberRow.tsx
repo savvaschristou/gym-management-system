@@ -20,7 +20,7 @@ export default function MemberRow({ summary, plans, onCheckIn, onAssign }: Membe
   return (
     <tr>
       <td>{name}</td>
-      <td>{member.email}</td>
+      <td className="hide-narrow">{member.email}</td>
       <td>{describeMembership(summary)}</td>
       <td>
         <div className="actions">

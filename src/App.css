@@ -83,6 +83,7 @@ section,
   border-radius: var(--radius);
   padding: 18px 20px;
   margin: 0 0 16px;
+  overflow-x: auto; /* a wide table scrolls inside its card, never the whole page */
 }
 
 /* Login and sign-up */
@@ -298,6 +299,12 @@ a {
 }
 
 @media (max-width: 640px) {
+  .hide-narrow {
+    display: none;
+  }
+  section {
+    padding: 14px 12px;
+  }
   .topbar {
     flex-wrap: wrap;
   }
