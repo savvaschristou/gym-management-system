@@ -5,20 +5,20 @@ import Login from './Login';
 import { LocalStorageRepository } from './data/LocalStorageRepository';
 import { LocalStorageUserRepository } from './data/LocalStorageUserRepository';
 import { ROLE_HOME } from './domain/auth/roleHome';
-import { currentMembership } from './domain/membership';
 import { AuthSession } from './services/auth/AuthSession';
 import { DEMO_ACCOUNTS } from './services/auth/DemoAuthProvider';
 import { LocalAuthProvider } from './services/auth/LocalAuthProvider';
 import { LoginValidator } from './services/auth/LoginValidator';
 import { LiftService } from './services/lifts/LiftService';
+import { MembershipService } from './services/membership/MembershipService';
 import { Sha256PasswordHasher } from './services/auth/PasswordHasher';
 import { SignUpService } from './services/auth/SignUpService';
+import { ProfileService } from './services/profile/ProfileService';
 import { StaffService } from './services/staff/StaffService';
-import LiftLog from './ui/LiftLog';
-import MembershipCard from './ui/MembershipCard';
+import MemberHome from './ui/MemberHome';
 import ProtectedRoute from './ui/ProtectedRoute';
 import SignUpPage from './ui/SignUpPage';
-import StaffTools from './ui/StaffTools';
+import StaffHome from './ui/StaffHome';
 
 // Created once at startup. This is the only place that picks the real
 // classes; everything else receives them (dependency injection).
@@ -32,11 +32,11 @@ const memberships = new LocalStorageRepository('gym.memberships');
 const checkIns = new LocalStorageRepository('gym.checkIns');
 const staffService = new StaffService(users, plans, memberships, checkIns);
 const exercises = new LocalStorageRepository('gym.exercises');
-const liftService = new LiftService(
-  exercises,
-  new LocalStorageRepository('gym.workoutSessions'),
-  new LocalStorageRepository('gym.liftSets')
-);
+const memberServices = {
+  membership: new MembershipService(plans, memberships),
+  lifts: new LiftService(exercises, new LocalStorageRepository('gym.workoutSessions'), new LocalStorageRepository('gym.liftSets')),
+  profile: new ProfileService(users, session),
+};
 
 const DEMO_MEMBERSHIP_DAYS = 30; // matches the Monthly plan below
 
@@ -88,22 +88,25 @@ if (exercises.findAll().length === 0) {
   exercises.save({ id: 'barbell-row', name: 'Barbell Row', muscleGroup: 'Back' });
 }
 
+/** The frame around every signed-in page: header bar, page title, content. */
 function Home({ title, user, children }) {
   return (
-    <div>
-      <h1>{title}</h1>
-      <p>Signed in as {user.displayName} ({user.role})</p>
-      {children}
-      <button onClick={() => session.signOut()}>Sign out</button>
-    </div>
+    <>
+      <header className="topbar">
+        <span className="brand">Gym Management</span>
+        <span className="who">
+          Signed in as {user.displayName} ({user.role})
+        </span>
+        <button className="secondary" onClick={() => session.signOut()}>
+          Sign out
+        </button>
+      </header>
+      <main>
+        <h1>{title}</h1>
+        {children}
+      </main>
+    </>
   );
-}
-
-/** The signed-in member's membership card (their current membership, if any). */
-function MemberMembership({ user }) {
-  const membership = currentMembership(memberships.findAll(), user.id);
-  const plan = membership ? plans.findById(membership.planId) ?? null : null;
-  return <MembershipCard membership={membership} plan={plan} today={localDate()} />;
 }
 
 function App() {
@@ -120,22 +123,28 @@ function App() {
         <Route
           path="/login"
           element={homeIfSignedIn(
-            <>
+            <div className="auth card">
               <Login session={session} validator={validator} />
               <p>
                 <Link to="/signup">New here? Create an account</Link>
               </p>
-            </>
+            </div>
           )}
         />
-        <Route path="/signup" element={homeIfSignedIn(<SignUpPage signUpService={signUpService} />)} />
+        <Route
+          path="/signup"
+          element={homeIfSignedIn(
+            <div className="auth card">
+              <SignUpPage signUpService={signUpService} />
+            </div>
+          )}
+        />
         <Route
           path="/dashboard"
           element={
             <ProtectedRoute user={user} role="member">
               <Home title="Member home" user={user}>
-                <MemberMembership user={user} />
-                <LiftLog service={liftService} user={user} />
+                <MemberHome services={memberServices} user={user} today={localDate()} />
               </Home>
             </ProtectedRoute>
           }
@@ -145,7 +154,7 @@ function App() {
           element={
             <ProtectedRoute user={user} role="staff">
               <Home title="Staff home" user={user}>
-                <StaffTools service={staffService} staff={user} today={localDate()} />
+                <StaffHome service={staffService} staff={user} today={localDate()} />
               </Home>
             </ProtectedRoute>
           }
