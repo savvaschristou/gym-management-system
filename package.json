@@ -1,6 +1,6 @@
 {
   "name": "gym-management-system",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "dependencies": {
     "@testing-library/dom": "^10.4.1",
@@ -25,7 +25,7 @@
     "eject": "react-scripts eject",
     "test:coverage": "react-scripts test --watchAll=false --coverage",
     "lint": "eslint --max-warnings=0 \"src/**/*.{js,ts,tsx}\"",
-    "lint:analysis": "eslint --no-eslintrc -c .eslintrc.analysis.json \"src/**/*.{js,ts,tsx}\" \"server/**/*.js\""
+    "lint:analysis": "eslint --max-warnings=0 --no-eslintrc -c .eslintrc.analysis.json \"src/**/*.{js,ts,tsx}\" \"server/**/*.js\""
   },
   "eslintConfig": {
     "extends": [

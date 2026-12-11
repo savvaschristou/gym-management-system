@@ -26,6 +26,9 @@ jobs:
       - name: Lint (ESLint)
         run: npm run lint
 
+      - name: Static analysis (complexity, security and SonarJS rules)
+        run: npm run lint:analysis
+
       - name: Type check (TypeScript)
         run: npx tsc --noEmit
 

@@ -8,23 +8,33 @@
  */
 const { sequelize, User, MembershipPlan, Membership, CheckIn, Exercise, WorkoutSession, LiftSet } = require('../models');
 
-const MINIMUM = { users: 20, memberships: 20, check_ins: 20, exercises: 20, workout_sessions: 20, lift_sets: 20 };
+const MINIMUM_ROWS = 20; // every table except the small plans lookup table
+const MODELS = new Map([
+  ['users', User],
+  ['membership_plans', MembershipPlan],
+  ['memberships', Membership],
+  ['check_ins', CheckIn],
+  ['exercises', Exercise],
+  ['workout_sessions', WorkoutSession],
+  ['lift_sets', LiftSet],
+]);
 
-async function main() {
-  let failed = false;
-  const fail = (msg) => {
-    console.log(`FAIL  ${msg}`);
-    failed = true;
-  };
+const failures = [];
+const fail = (msg) => {
+  console.log(`FAIL  ${msg}`);
+  failures.push(msg);
+};
 
+async function countRows() {
   console.log('Rows per table');
-  const models = { users: User, membership_plans: MembershipPlan, memberships: Membership, check_ins: CheckIn, exercises: Exercise, workout_sessions: WorkoutSession, lift_sets: LiftSet };
-  for (const [table, model] of Object.entries(models)) {
+  for (const [table, model] of MODELS) {
     const n = await model.count();
     console.log(`  ${table.padEnd(18)} ${n}`);
-    if (MINIMUM[table] && n < MINIMUM[table]) fail(`${table} has fewer than ${MINIMUM[table]} rows`);
+    if (table !== 'membership_plans' && n < MINIMUM_ROWS) fail(`${table} has fewer than ${MINIMUM_ROWS} rows`);
   }
+}
 
+async function followRelationships() {
   console.log('\nFollowing relationships through the ORM');
   const demo = await User.findOne({ where: { email: 'member@demo.gym' }, include: { model: Membership, include: MembershipPlan } });
   const m = demo.Memberships[0];
@@ -39,16 +49,20 @@ async function main() {
 
   const visit = await CheckIn.findOne({ include: [{ model: User, as: 'member' }, { model: User, as: 'staff' }] });
   console.log(`  A check-in: ${visit.member.displayName} let in by ${visit.staff.displayName}`);
+  return demo;
+}
 
+async function expectRejected(label, fn) {
+  try {
+    await fn();
+    fail(`${label} was accepted`);
+  } catch (e) {
+    console.log(`  rejected: ${label}`);
+  }
+}
+
+async function rejectBadData(demo) {
   console.log('\nRejecting bad data');
-  const expectRejected = async (label, fn) => {
-    try {
-      await fn();
-      fail(`${label} was accepted`);
-    } catch (e) {
-      console.log(`  rejected: ${label}`);
-    }
-  };
   await expectRejected('a role that is not member or staff (ORM validation)', () =>
     User.create({ email: 'x@example.com', displayName: 'X', passwordHash: 'h', role: 'admin' })
   );
@@ -65,10 +79,15 @@ async function main() {
   const [problems] = await sequelize.query('PRAGMA foreign_key_check');
   if (problems.length) fail(`${problems.length} rows break a foreign key`);
   else console.log('  foreign_key_check: every row points at a real parent');
+}
 
+async function main() {
+  await countRows();
+  const demo = await followRelationships();
+  await rejectBadData(demo);
   await sequelize.close();
-  console.log(failed ? '\nCHECK FAILED' : '\nAll checks passed');
-  process.exit(failed ? 1 : 0);
+  console.log(failures.length ? '\nCHECK FAILED' : '\nAll checks passed');
+  process.exit(failures.length ? 1 : 0);
 }
 
 main().catch((e) => {

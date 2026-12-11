@@ -69,7 +69,7 @@ export default function StaffTools({ service, staff, today, onChange }: StaffToo
           <thead>
             <tr>
               <th>Name</th>
-              <th>Email</th>
+              <th className="hide-narrow">Email</th>
               <th>Membership</th>
               <th>Actions</th>
             </tr>

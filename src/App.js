@@ -4,9 +4,10 @@ import './App.css';
 import Login from './Login';
 import { LocalStorageRepository } from './data/LocalStorageRepository';
 import { LocalStorageUserRepository } from './data/LocalStorageUserRepository';
+import { seedDemoData } from './data/demoData';
 import { ROLE_HOME } from './domain/auth/roleHome';
+import { localDay } from './domain/util';
 import { AuthSession } from './services/auth/AuthSession';
-import { DEMO_ACCOUNTS } from './services/auth/DemoAuthProvider';
 import { LocalAuthProvider } from './services/auth/LocalAuthProvider';
 import { LoginValidator } from './services/auth/LoginValidator';
 import { LiftService } from './services/lifts/LiftService';
@@ -32,66 +33,24 @@ const signUpService = new SignUpService(users, hasher, session);
 const plans = new LocalStorageRepository('gym.membershipPlans');
 const memberships = new LocalStorageRepository('gym.memberships');
 const checkIns = new LocalStorageRepository('gym.checkIns');
-const staffService = new StaffService(users, plans, memberships, checkIns);
 const exercises = new LocalStorageRepository('gym.exercises');
+const sessions = new LocalStorageRepository('gym.workoutSessions');
+const sets = new LocalStorageRepository('gym.liftSets');
+const staffService = new StaffService(users, plans, memberships, checkIns);
 const memberServices = {
   membership: new MembershipService(plans, memberships),
-  lifts: new LiftService(exercises, new LocalStorageRepository('gym.workoutSessions'), new LocalStorageRepository('gym.liftSets')),
+  lifts: new LiftService(exercises, sessions, sets),
   profile: new ProfileService(users, session),
 };
+
+/** Today as 'YYYY-MM-DD' in the gym's (the browser's) time zone. */
+const today = () => localDay(new Date());
 
 // Light or dark mode: the saved choice, otherwise the device's setting.
 applyTheme(initialTheme(window.localStorage, deviceWantsDark()));
 
-const DEMO_MEMBERSHIP_DAYS = 30; // matches the Monthly plan below
-
-/** A date as 'YYYY-MM-DD' in the user's own time zone, `daysFromNow` days ahead. */
-function localDate(daysFromNow = 0) {
-  const d = new Date();
-  d.setDate(d.getDate() + daysFromNow);
-  return d.toLocaleDateString('en-CA'); // en-CA formats as YYYY-MM-DD
-}
-
-// Save the demo accounts as real users the first time the app runs, so the
-// demo logins work through LocalAuthProvider like any other account.
-DEMO_ACCOUNTS.forEach(async (account) => {
-  if (users.findByEmail(account.email)) return;
-  users.save({
-    id: `demo-${account.role}`,
-    email: account.email,
-    displayName: account.displayName,
-    role: account.role,
-    passwordHash: await hasher.hash(account.password),
-  });
-});
-
-// Save the membership plans (same values as db/schema.sql) and give the demo
-// member a monthly membership, the first time the app runs.
-if (plans.findAll().length === 0) {
-  plans.save({ id: 'monthly', name: 'Monthly', durationDays: 30, graceDays: 5, isActive: true });
-  plans.save({ id: 'semester', name: 'Semester', durationDays: 120, graceDays: 7, isActive: true });
-  plans.save({ id: 'annual', name: 'Annual', durationDays: 365, graceDays: 14, isActive: true });
-}
-if (!memberships.findAll().some((m) => m.userId === 'demo-member')) {
-  memberships.save({
-    id: 'demo-membership',
-    userId: 'demo-member',
-    planId: 'monthly',
-    state: 'active',
-    startDate: localDate(),
-    endDate: localDate(DEMO_MEMBERSHIP_DAYS),
-  });
-}
-
-// Save a starter list of exercises (the same five as db/schema.sql's original
-// demo data) the first time the app runs.
-if (exercises.findAll().length === 0) {
-  exercises.save({ id: 'back-squat', name: 'Back Squat', muscleGroup: 'Legs' });
-  exercises.save({ id: 'bench-press', name: 'Bench Press', muscleGroup: 'Chest' });
-  exercises.save({ id: 'deadlift', name: 'Deadlift', muscleGroup: 'Back' });
-  exercises.save({ id: 'overhead-press', name: 'Overhead Press', muscleGroup: 'Shoulders' });
-  exercises.save({ id: 'barbell-row', name: 'Barbell Row', muscleGroup: 'Back' });
-}
+// Add the plans, exercises, demo logins and demo gym the first time the app runs.
+export const demoDataReady = seedDemoData({ users, plans, memberships, exercises, sessions, sets }, hasher, today());
 
 /** The frame around every signed-in page: header bar, page title, content. */
 function Home({ title, user, children }) {
@@ -152,7 +111,7 @@ function App() {
           element={
             <ProtectedRoute user={user} role="member">
               <Home title="Member home" user={user}>
-                <MemberHome services={memberServices} user={user} today={localDate()} />
+                <MemberHome services={memberServices} user={user} today={today()} />
               </Home>
             </ProtectedRoute>
           }
@@ -162,7 +121,7 @@ function App() {
           element={
             <ProtectedRoute user={user} role="staff">
               <Home title="Staff home" user={user}>
-                <StaffHome service={staffService} staff={user} today={localDate()} />
+                <StaffHome service={staffService} staff={user} today={today()} />
               </Home>
             </ProtectedRoute>
           }
